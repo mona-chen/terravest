@@ -1,301 +1,213 @@
-import { useState, useEffect } from 'react';
-import { NavLink } from 'react-router-dom';
-import { adminApi, type AdminDashboardData, type AnalyticsData } from '@/lib/api';
-import { 
-  Users, 
-  PieChart, 
-  TrendingUp, 
-  DollarSign,
-  ArrowUpRight,
-  ArrowDownRight,
-  Activity,
-  FileText,
-  Building2,
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  AlertTriangle, ArrowRight, Banknote, CheckCircle2, FileText, Mail, MessageSquare, RefreshCw, UserCheck,
 } from 'lucide-react';
-import { 
-  AreaChart, 
-  Area, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-} from 'recharts';
+import { adminApi, type AdminDashboardData } from '@/lib/api';
+import { Alert, Button, Card, EmptyState, PageHeader, Spinner, StatCard } from '../../components/admin/ui';
+import { formatDate, formatMoney, getErrorMessage } from '../../components/admin/format';
+import { describeAction } from '../../components/admin/auditLabels';
 
-const formatAUM = (value: number) => {
-  if (value >= 1_000_000) return `$${(value / 1_000_000).toFixed(1)}M`;
-  if (value >= 1_000) return `$${(value / 1_000).toFixed(1)}K`;
-  return `$${value}`;
+type Task = {
+  key: string;
+  icon: typeof UserCheck;
+  count: number;
+  title: string;
+  detail: string;
+  to: string;
+  urgent?: boolean;
 };
 
+function buildTasks(a: AdminDashboardData['attention']): Task[] {
+  const tasks: Task[] = [
+    {
+      key: 'registrations', icon: UserCheck, count: a.registrationsToReview, to: '/portal/admin/users',
+      title: a.registrationsToReview === 1 ? 'Registration to review' : 'Registrations to review',
+      detail: a.registrationsUnconfirmed ? `${a.registrationsUnconfirmed} more waiting to confirm their email` : 'Email confirmed, waiting for an eligibility review',
+    },
+    {
+      key: 'new-requests', icon: FileText, count: a.newRequests.count, to: '/portal/admin/investment-requests',
+      title: a.newRequests.count === 1 ? 'New investment request' : 'New investment requests',
+      detail: `${formatMoney(a.newRequests.amount)} requested, not yet contacted`,
+    },
+    {
+      key: 'awaiting-funds', icon: Banknote, count: a.awaitingFunds.count, to: '/portal/admin/investment-requests',
+      title: 'Waiting for funds',
+      detail: `${formatMoney(a.awaitingFunds.amount)} contacted, record cleared funds when received`,
+    },
+    {
+      key: 'capital-calls', icon: Banknote, count: a.capitalCallsOutstanding.count, to: '/portal/admin/capital-calls',
+      urgent: a.capitalCallsOutstanding.overdue > 0,
+      title: a.capitalCallsOutstanding.count === 1 ? 'Capital call outstanding' : 'Capital calls outstanding',
+      detail: a.capitalCallsOutstanding.overdue
+        ? `${a.capitalCallsOutstanding.overdue} overdue · ${formatMoney(a.capitalCallsOutstanding.amount)} unpaid`
+        : `${formatMoney(a.capitalCallsOutstanding.amount)} unpaid, none overdue`,
+    },
+    {
+      key: 'messages', icon: MessageSquare, count: a.unreadMessages.conversations, to: '/portal/admin/messages',
+      title: a.unreadMessages.conversations === 1 ? 'Conversation needs a reply' : 'Conversations need a reply',
+      detail: `${a.unreadMessages.messages} unread ${a.unreadMessages.messages === 1 ? 'message' : 'messages'} from investors`,
+    },
+  ];
+  return tasks.filter(t => t.count > 0);
+}
+
 export default function AdminDashboardPage() {
-  const [mounted, setMounted] = useState(false);
-  const [dashboard, setDashboard] = useState<AdminDashboardData | null>(null);
-  const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<AdminDashboardData | null>(null);
+  const [error, setError] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    setMounted(true);
-    let cancelled = false;
-    (async () => {
-      try {
-        setLoading(true);
-        const [dashRes, anaRes] = await Promise.all([
-          adminApi.getDashboard(),
-          adminApi.getAnalytics(),
-        ]);
-        if (!cancelled) {
-          setDashboard(dashRes);
-          setAnalytics(anaRes);
-        }
-      } catch {
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, []);
+  const [now, setNow] = useState(Date.now);
 
-  const stats = [
-    { label: 'Total Users', value: dashboard?.totalUsers?.toString() || '0', change: '+12%', trend: 'up', icon: Users },
-    { label: 'AUM', value: formatAUM(dashboard?.totalAUM || 0), change: '+8%', trend: 'up', icon: DollarSign },
-    { label: 'Portfolio Companies', value: dashboard?.totalCompanies?.toString() || '0', change: '+2', trend: 'up', icon: Building2 },
-    { label: 'Active Investments', value: dashboard?.activeInvestors?.toString() || '0', change: '-1', trend: 'down', icon: TrendingUp },
-  ];
+  const fetchDashboard = useCallback(() => adminApi.getDashboard()
+    .then(result => { setData(result); setError(''); setNow(Date.now()); })
+    .catch(cause => setError(getErrorMessage(cause, 'Could not load the overview. Refresh to try again.'))), []);
 
-  const performanceData = [
-    { month: 'Jan', value: 8.2, users: 12 },
-    { month: 'Feb', value: 8.8, users: 15 },
-    { month: 'Mar', value: 9.5, users: 18 },
-    { month: 'Apr', value: 10.1, users: 22 },
-    { month: 'May', value: 10.8, users: 28 },
-    { month: 'Jun', value: 11.5, users: 34 },
-  ];
-
-  type ActivityItem = {
-    id: string;
-    type: string;
-    user: string;
-    action: string;
-    amount?: string;
-    item?: string;
-    time: string;
+  const load = () => {
+    setRefreshing(true);
+    fetchDashboard().finally(() => setRefreshing(false));
   };
 
-  const recentActivity: ActivityItem[] = (analytics?.recentInvestors || []).map((inv: any, idx: number) => ({
-    id: inv.id || `${idx}`,
-    type: 'user',
-    user: inv.name || 'Investor',
-    action: 'New investor joined',
-    amount: inv.totalInvested ? formatAUM(Number(inv.totalInvested)) : undefined,
-    item: undefined,
-    time: 'Recently',
-  }));
+  useEffect(() => {
+    fetchDashboard();
+    const onFocus = () => { if (document.visibilityState === 'visible') fetchDashboard(); };
+    document.addEventListener('visibilitychange', onFocus);
+    return () => document.removeEventListener('visibilitychange', onFocus);
+  }, [fetchDashboard]);
 
-  type SectorItem = { name: string; value: number };
+  if (!data && !error) return <Spinner />;
 
-  const sectorData: SectorItem[] = (analytics?.companiesBySector || []).map((s: any) => ({
-    name: s.sector || 'Other',
-    value: s._count?.id || 0,
-  }));
-
-  if (!mounted || loading) {
-    return (
-      <div className="flex items-center justify-center h-96">
-        <div className="w-8 h-8 border-2 border-[#8FB8A3]/30 border-t-[#8FB8A3] rounded-full animate-spin" />
-      </div>
-    );
-  }
+  const tasks = data ? buildTasks(data.attention) : [];
+  const email = data?.attention.email;
 
   return (
-    <div className="space-y-8 animate-fadeIn">
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-white mb-1">Admin Dashboard</h1>
-          <p className="text-white/50">Overview of platform performance and activity</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <NavLink 
-            to="/admin/users/new"
-            className="flex items-center gap-2 px-4 py-2 bg-[#8FB8A3] text-[#0A0A0A] rounded-lg font-medium hover:bg-[#7BA391] transition-colors"
-          >
-            <ArrowUpRight className="w-4 h-4" />
-            <span className="text-sm">Add User</span>
-          </NavLink>
-        </div>
-      </div>
+    <div className="space-y-6 animate-fadeIn">
+      <PageHeader
+        title="Overview"
+        description="What needs the team today, and how capital is moving."
+        actions={<Button variant="secondary" onClick={load} disabled={refreshing}><RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} /> Refresh</Button>}
+      />
+      {error && <Alert>{error}</Alert>}
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {stats.map((stat, index) => (
-          <div key={index} className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-6">
-            <div className="flex items-start justify-between mb-4">
-              <div className="w-10 h-10 bg-[#8FB8A3]/10 rounded-lg flex items-center justify-center">
-                <stat.icon className="w-5 h-5 text-[#8FB8A3]" />
+      {email && (!email.configured || email.failed > 0 || email.stuck > 0) && (
+        <Card className="p-4 border-amber-500/30 bg-amber-500/5">
+          <div className="flex gap-3">
+            <Mail className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
+            <div className="text-sm">
+              <p className="text-amber-200 font-medium">Email delivery needs attention</p>
+              <p className="text-white/60 mt-1">
+                {!email.configured
+                  ? 'No mail server is configured, so investors are not receiving emails. Set the SMTP settings on the server (see the README).'
+                  : [
+                      email.failed ? `${email.failed} ${email.failed === 1 ? 'email' : 'emails'} could not be delivered after several attempts.` : '',
+                      email.stuck ? `${email.stuck} ${email.stuck === 1 ? 'email has' : 'emails have'} been waiting more than 15 minutes.` : '',
+                      'Run the email test on the server to check the mail settings.',
+                    ].filter(Boolean).join(' ')}
+              </p>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {data && (
+        <>
+          <section aria-labelledby="attention-heading">
+            <h2 id="attention-heading" className="text-sm font-medium text-white/60 uppercase tracking-wide mb-3">Needs attention</h2>
+            {tasks.length === 0 ? (
+              <Card className="p-5 flex items-center gap-3">
+                <CheckCircle2 className="w-5 h-5 text-[#8FB8A3]" />
+                <p className="text-white/70">You're all caught up. Nothing is waiting on the team.</p>
+              </Card>
+            ) : (
+              <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                {tasks.map(task => (
+                  <Link key={task.key} to={task.to} className="group block focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8FB8A3] rounded-xl">
+                    <Card className={`p-5 h-full transition-colors group-hover:border-[#8FB8A3]/50 ${task.urgent ? 'border-red-500/40' : ''}`}>
+                      <div className="flex items-start gap-4">
+                        <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${task.urgent ? 'bg-red-500/10' : 'bg-[#8FB8A3]/10'}`}>
+                          {task.urgent ? <AlertTriangle className="w-5 h-5 text-red-400" /> : <task.icon className="w-5 h-5 text-[#8FB8A3]" />}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-white"><span className="text-2xl font-semibold mr-2">{task.count}</span>{task.title}</p>
+                          <p className="text-sm text-white/50 mt-1">{task.detail}</p>
+                        </div>
+                        <ArrowRight className="w-4 h-4 text-white/30 group-hover:text-[#8FB8A3] mt-1 shrink-0" />
+                      </div>
+                    </Card>
+                  </Link>
+                ))}
               </div>
-              <div className={`flex items-center gap-1 text-sm ${
-                stat.trend === 'up' ? 'text-green-400' : 
-                stat.trend === 'down' ? 'text-red-400' : 'text-[#7A7A7A]'
-              }`}>
-                {stat.trend === 'up' ? <ArrowUpRight className="w-4 h-4" /> : 
-                 stat.trend === 'down' ? <ArrowDownRight className="w-4 h-4" /> : null}
-                <span>{stat.change}</span>
-              </div>
-            </div>
-            <p className="text-white/50 text-sm mb-1">{stat.label}</p>
-            <p className="text-2xl font-semibold text-white">{stat.value}</p>
-          </div>
-        ))}
-      </div>
-
-      {/* Charts Row */}
-      <div className="grid lg:grid-cols-2 gap-6">
-        {/* Portfolio Performance */}
-        <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-6">
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <h3 className="text-lg font-medium text-white mb-1">Portfolio Growth</h3>
-              <p className="text-sm text-white/40">AUM over time (in millions)</p>
-            </div>
-            <NavLink to="/admin/analytics" className="text-sm text-[#8FB8A3] hover:underline">
-              View Details
-            </NavLink>
-          </div>
-          
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={performanceData}>
-                <defs>
-                  <linearGradient id="adminColorValue" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#8FB8A3" stopOpacity={0.3}/>
-                    <stop offset="95%" stopColor="#8FB8A3" stopOpacity={0}/>
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#2A2A2A" vertical={false} />
-                <XAxis dataKey="month" stroke="#666666" fontSize={12} tickLine={false} axisLine={false} />
-                <YAxis stroke="#666666" fontSize={12} tickLine={false} axisLine={false} />
-                <Tooltip 
-                  contentStyle={{ backgroundColor: '#1A1A1A', border: '1px solid #2A2A2A', borderRadius: '8px' }}
-                  itemStyle={{ color: '#fff' }}
-                />
-                <Area type="monotone" dataKey="value" stroke="#8FB8A3" strokeWidth={2} fillOpacity={1} fill="url(#adminColorValue)" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        {/* User Growth */}
-        <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-6">
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <h3 className="text-lg font-medium text-white mb-1">User Growth</h3>
-              <p className="text-sm text-white/40">New users over time</p>
-            </div>
-            <NavLink to="/admin/users" className="text-sm text-[#8FB8A3] hover:underline">
-              View All
-            </NavLink>
-          </div>
-          
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={performanceData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#2A2A2A" vertical={false} />
-                <XAxis dataKey="month" stroke="#666666" fontSize={12} tickLine={false} axisLine={false} />
-                <YAxis stroke="#666666" fontSize={12} tickLine={false} axisLine={false} />
-                <Tooltip 
-                  contentStyle={{ backgroundColor: '#1A1A1A', border: '1px solid #2A2A2A', borderRadius: '8px' }}
-                  itemStyle={{ color: '#fff' }}
-                />
-                <Bar dataKey="users" fill="#8FB8A3" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      </div>
-
-      {/* Bottom Row */}
-      <div className="grid lg:grid-cols-3 gap-6">
-        {/* Recent Activity */}
-        <div className="lg:col-span-2 bg-[#141414] border border-[#2A2A2A] rounded-xl p-6">
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <h3 className="text-lg font-medium text-white mb-1">Recent Activity</h3>
-              <p className="text-sm text-white/40">Latest platform actions</p>
-            </div>
-            <NavLink to="/admin/analytics" className="text-sm text-[#8FB8A3] hover:underline">
-              View All
-            </NavLink>
-          </div>
-
-          <div className="space-y-3">
-            {recentActivity.length > 0 ? recentActivity.map((activity) => (
-              <div key={activity.id} className="flex items-center gap-4 p-3 bg-[#1A1A1A] rounded-lg">
-                <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
-                  activity.type === 'investment' ? 'bg-green-500/10' :
-                  activity.type === 'document' ? 'bg-blue-500/10' :
-                  activity.type === 'user' ? 'bg-purple-500/10' :
-                  'bg-orange-500/10'
-                }`}>
-                  {activity.type === 'investment' ? <TrendingUp className="w-5 h-5 text-green-400" /> :
-                   activity.type === 'document' ? <FileText className="w-5 h-5 text-blue-400" /> :
-                   activity.type === 'user' ? <Users className="w-5 h-5 text-purple-400" /> :
-                   <Activity className="w-5 h-5 text-orange-400" />
-                  }
-                </div>
-                <div className="flex-1">
-                  <p className="text-sm font-medium text-white">{activity.user}</p>
-                  <p className="text-xs text-white/50">
-                    {activity.action} {activity.amount ? `• ${activity.amount}` : ''} {activity.item ? `• ${activity.item}` : ''}
-                  </p>
-                </div>
-                <span className="text-xs text-white/30">{activity.time}</span>
-              </div>
-            )) : (
-              <p className="text-white/40 text-sm">No recent activity</p>
             )}
-          </div>
-        </div>
+          </section>
 
-        {/* Sector Allocation */}
-        <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-6">
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <h3 className="text-lg font-medium text-white mb-1">Sector Allocation</h3>
-              <p className="text-sm text-white/40">By portfolio value</p>
+          <section aria-labelledby="totals-heading">
+            <h2 id="totals-heading" className="text-sm font-medium text-white/60 uppercase tracking-wide mb-3">Capital</h2>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <StatCard label="Funded to date" value={formatMoney(data.totals.fundedTotal)} hint={`${data.totals.fundedCount} cleared ${data.totals.fundedCount === 1 ? 'investment' : 'investments'}`} accent />
+              <StatCard label="Funded, last 30 days" value={formatMoney(data.totals.fundedLast30Days)} />
+              <StatCard label="Recorded holding value" value={formatMoney(data.totals.recordedHoldingValue)} hint="At the latest recorded prices" />
+              <StatCard label="Active investors" value={data.totals.activeInvestors} hint={`${data.totals.companies} portfolio ${data.totals.companies === 1 ? 'company' : 'companies'}`} />
             </div>
-          </div>
+            <p className="text-xs text-white/40 mt-2">Holding value uses prices recorded in this portal. It is not reconciled AUM or an audited figure.</p>
+          </section>
 
-          <div className="space-y-4">
-            {sectorData.length > 0 ? sectorData.map((sector, index) => (
-              <div key={index}>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm text-white/70">{sector.name}</span>
-                  <span className="text-sm text-white">{sector.value}%</span>
-                </div>
-                <div className="h-2 bg-[#2A2A2A] rounded-full overflow-hidden">
-                  <div 
-                    className="h-full bg-[#8FB8A3] rounded-full transition-all duration-500"
-                    style={{ width: `${Math.min(sector.value, 100)}%` }}
-                  />
-                </div>
+          <div className="grid lg:grid-cols-5 gap-4">
+            <Card className="lg:col-span-3 p-5">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-lg font-medium text-white">Open opportunities</h2>
+                <Link to="/portal/admin/opportunities" className="text-sm text-[#8FB8A3] hover:underline">Manage</Link>
               </div>
-            )) : (
-              <p className="text-white/40 text-sm">No sector data available</p>
-            )}
-          </div>
+              {data.openOpportunities.length === 0 ? (
+                <EmptyState title="No open opportunities" description="Publish one to start taking investment requests." action={<Link to="/portal/admin/opportunities" className="text-[#8FB8A3] text-sm hover:underline">Go to opportunities</Link>} />
+              ) : (
+                <ul className="space-y-5">
+                  {data.openOpportunities.map(o => <OpportunityProgress key={o.id} {...o} now={now} />)}
+                </ul>
+              )}
+            </Card>
 
-          <NavLink 
-            to="/admin/portfolios"
-            className="mt-6 flex items-center justify-center gap-2 w-full py-2.5 border border-[#2A2A2A] rounded-lg text-white/60 hover:text-white hover:border-[#8FB8A3] transition-colors"
-          >
-            <PieChart className="w-4 h-4" />
-            <span className="text-sm">Manage Portfolios</span>
-          </NavLink>
-        </div>
-      </div>
+            <Card className="lg:col-span-2 p-5">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-lg font-medium text-white">Recent activity</h2>
+                <Link to="/portal/admin/audit-log" className="text-sm text-[#8FB8A3] hover:underline">Audit log</Link>
+              </div>
+              {data.recentActivity.length === 0 ? (
+                <p className="text-sm text-white/50">Admin actions will appear here.</p>
+              ) : (
+                <ol className="space-y-3">
+                  {data.recentActivity.map(entry => (
+                    <li key={entry.id} className="text-sm">
+                      <p className="text-white/80">{describeAction(entry.action)}</p>
+                      <p className="text-xs text-white/40">{entry.actor} · {formatDate(entry.createdAt, true)}</p>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </Card>
+          </div>
+        </>
+      )}
     </div>
+  );
+}
+
+function OpportunityProgress({ title, companyName, targetAmount, raisedAmount, closesAt, openRequests, now }: AdminDashboardData['openOpportunities'][number] & { now: number }) {
+  const pct = targetAmount > 0 ? Math.min(100, (raisedAmount / targetAmount) * 100) : 0;
+  const closingSoon = closesAt ? new Date(closesAt).getTime() - now < 7 * 24 * 60 * 60 * 1000 : false;
+  const closed = closesAt ? new Date(closesAt).getTime() < now : false;
+  let closing: ReactNode = 'No closing date';
+  if (closesAt) closing = closed ? <span className="text-red-400">Closing date passed {formatDate(closesAt)}</span> : <span className={closingSoon ? 'text-amber-300' : ''}>Closes {formatDate(closesAt)}</span>;
+
+  return (
+    <li>
+      <div className="flex items-baseline justify-between gap-4">
+        <p className="text-white truncate">{title} <span className="text-white/40 text-sm">· {companyName}</span></p>
+        <p className="text-sm text-white/70 shrink-0">{formatMoney(raisedAmount, true)} <span className="text-white/40">of {formatMoney(targetAmount, true)}</span></p>
+      </div>
+      <div className="h-2 bg-[#2A2A2A] rounded-full mt-2 overflow-hidden" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label={`${title} funded`}>
+        <div className="h-full bg-[#8FB8A3] rounded-full" style={{ width: `${pct}%` }} />
+      </div>
+      <p className="text-xs text-white/40 mt-1.5">{Math.round(pct)}% funded · {closing} · {openRequests} open {openRequests === 1 ? 'request' : 'requests'}</p>
+    </li>
   );
 }

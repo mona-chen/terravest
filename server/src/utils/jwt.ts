@@ -1,4 +1,4 @@
-import jwt from 'jsonwebtoken';
+import jwt, { type SignOptions } from 'jsonwebtoken';
 import config from '../config/env';
 
 export interface TokenPayload {
@@ -22,7 +22,7 @@ export function signAccessToken(payload: Omit<TokenPayload, 'iat' | 'exp' | 'iss
     config.jwtSecret,
     {
       algorithm: 'HS256',
-      expiresIn: config.jwtAccessExpiry as any,
+      expiresIn: config.jwtAccessExpiry as SignOptions['expiresIn'],
     }
   );
 }
@@ -37,7 +37,7 @@ export function signRefreshToken(payload: Omit<TokenPayload, 'iat' | 'exp' | 'is
     config.jwtRefreshSecret,
     {
       algorithm: 'HS256',
-      expiresIn: config.jwtRefreshExpiry as any,
+      expiresIn: config.jwtRefreshExpiry as SignOptions['expiresIn'],
     }
   );
 }
@@ -45,11 +45,12 @@ export function signRefreshToken(payload: Omit<TokenPayload, 'iat' | 'exp' | 'is
 export function verifyAccessToken(token: string): TokenPayload | null {
   try {
     const decoded = jwt.verify(token, config.jwtSecret, {
+      algorithms: ['HS256'],
       issuer: config.jwtIssuer,
       audience: config.jwtAudience,
     }) as TokenPayload;
     return decoded;
-  } catch (error) {
+  } catch {
     return null;
   }
 }
@@ -57,11 +58,12 @@ export function verifyAccessToken(token: string): TokenPayload | null {
 export function verifyRefreshToken(token: string): TokenPayload | null {
   try {
     const decoded = jwt.verify(token, config.jwtRefreshSecret, {
+      algorithms: ['HS256'],
       issuer: config.jwtIssuer,
       audience: config.jwtAudience,
     }) as TokenPayload;
     return decoded;
-  } catch (error) {
+  } catch {
     return null;
   }
 }
@@ -70,7 +72,7 @@ export function decodeToken(token: string): TokenPayload | null {
   try {
     const decoded = jwt.decode(token) as TokenPayload;
     return decoded;
-  } catch (error) {
+  } catch {
     return null;
   }
 }

@@ -1,5 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { verifyAccessToken } from '../utils/jwt';
+import prisma from '../config/database';
+
 
 export function requireAuth(req: Request, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
@@ -32,7 +34,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
 }
 
 export function requireRole(...allowedRoles: string[]) {
-  return (req: Request, res: Response, next: NextFunction) => {
+  return async (req: Request, res: Response, next: NextFunction) => {
     if (!req.user) {
       return res.status(401).json({
         success: false,
@@ -43,7 +45,13 @@ export function requireRole(...allowedRoles: string[]) {
       });
     }
 
-    if (!allowedRoles.includes(req.user.role)) {
+    try {
+      const user = await prisma.user.findUnique({ where: { id: req.user.userId }, select: { role: true, status: true } });
+      if (!user || user.status !== 'ACTIVE') {
+        return res.status(401).json({ success: false, error: { code: 'UNAUTHORIZED', message: 'Account is unavailable' } });
+      }
+      req.user.role = user.role;
+      if (allowedRoles.includes(user.role)) return next();
       return res.status(403).json({
         success: false,
         error: {
@@ -51,9 +59,9 @@ export function requireRole(...allowedRoles: string[]) {
           message: 'Insufficient permissions',
         },
       });
+    } catch (error) {
+      next(error);
     }
-
-    next();
   };
 }
 

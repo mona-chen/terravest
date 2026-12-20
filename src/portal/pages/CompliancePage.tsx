@@ -1,264 +1,66 @@
-import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { CheckCircle2, Circle, Clock, XCircle } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
-import { 
-  Shield, 
-  CheckCircle2, 
-  AlertCircle,
-  FileText,
-  Upload,
-  Download,
-  User,
-  Building2,
-  Briefcase,
-  Lock
-} from 'lucide-react';
-
-const getCategoryIcon = (category: string) => {
-  switch (category) {
-    case 'identity':
-      return User;
-    case 'address':
-      return Building2;
-    case 'financial':
-      return Briefcase;
-    case 'accreditation':
-      return Shield;
-    default:
-      return FileText;
-  }
-};
-
-const getStatusClass = (status: string) => {
-  switch (status) {
-    case 'completed':
-      return 'bg-green-500/10 text-green-500 border-green-500/20';
-    case 'pending':
-      return 'bg-yellow-500/10 text-yellow-500 border-yellow-500/20';
-    case 'required':
-      return 'bg-red-500/10 text-red-500 border-red-500/20';
-    default:
-      return 'bg-gray-500/10 text-gray-500';
-  }
-};
+import { Card, Spinner } from '../components/admin/ui';
+import { formatDate } from '../components/admin/format';
 
 export default function CompliancePage() {
   const { compliance, isLoading } = useData();
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const [uploadingItem, setUploadingItem] = useState<string | null>(null);
+  if (isLoading.compliance && !compliance) return <Spinner />;
 
-  const comp = compliance || { completed: 0, total: 6, requirements: [], kycStatus: 'pending', accreditationStatus: 'pending' };
-  const requirements = comp.requirements || [];
-  
-  const filteredRequirements = selectedCategory
-    ? requirements.filter((r: any) => r.category === selectedCategory)
-    : requirements;
-
-  const completionPercentage = comp.total > 0 ? (comp.completed / comp.total) * 100 : 0;
-
-  if (isLoading.compliance) {
-    return (
-      <div className="flex items-center justify-center h-96">
-        <div className="w-8 h-8 border-2 border-[#8FB8A3]/30 border-t-[#8FB8A3] rounded-full animate-spin" />
-      </div>
-    );
-  }
+  const status = compliance?.eligibilityStatus ?? 'PENDING';
+  const steps = [
+    {
+      title: 'Email address confirmed',
+      done: Boolean(compliance?.emailConfirmedAt),
+      detail: compliance?.emailConfirmedAt ? `Confirmed ${formatDate(compliance.emailConfirmedAt)}` : 'Use the link in the email we sent you.',
+    },
+    {
+      title: 'Eligibility and identity review',
+      done: status === 'APPROVED',
+      failed: status === 'REJECTED',
+      detail: status === 'APPROVED'
+        ? `Approved by the TerraVest team${compliance?.eligibilityReviewedAt ? ` on ${formatDate(compliance.eligibilityReviewedAt)}` : ''}.`
+        : status === 'REJECTED'
+          ? 'The team could not approve this account. Message them if your circumstances have changed.'
+          : 'The team completes identity, eligibility and sanctions checks with you directly.',
+    },
+  ];
 
   return (
-    <div className="space-y-8 animate-fadeIn">
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-white mb-1">Compliance &amp; KYC</h1>
-          <p className="text-white/50">Manage your KYC/AML documentation</p>
-        </div>
-        <div className="flex items-center gap-2 px-4 py-2 bg-[#8FB8A3]/10 border border-[#8FB8A3]/20 rounded-lg">
-          <Lock className="w-4 h-4 text-[#8FB8A3]" />
-          <span className="text-sm text-[#8FB8A3]">Bank-grade security</span>
-        </div>
+    <div className="space-y-6 max-w-3xl animate-fadeIn">
+      <div>
+        <h1 className="text-2xl font-semibold text-white">Compliance</h1>
+        <p className="text-white/50 mt-1">Where your account stands with the checks TerraVest is required to carry out.</p>
       </div>
 
-      <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-6">
-        <div className="flex flex-col lg:flex-row lg:items-center gap-6">
-          <div className="flex items-center gap-4">
-            <div className="relative w-20 h-20">
-              <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
-                <path
-                  className="text-[#2A2A2A]"
-                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="3"
-                />
-                <path
-                  className="text-[#8FB8A3]"
-                  strokeDasharray={`${completionPercentage}, 100`}
-                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="3"
-                />
-              </svg>
-              <div className="absolute inset-0 flex items-center justify-center">
-                <span className="text-lg font-bold text-white">{Math.round(completionPercentage)}%</span>
-              </div>
-            </div>
-            <div>
-              <h3 className="text-lg font-medium text-white">Compliance Status</h3>
-              <p className="text-white/50 text-sm">{comp.completed} of {comp.total} requirements completed</p>
-            </div>
-          </div>
-          
-          <div className="flex-1 lg:border-l lg:border-[#2A2A2A] lg:pl-6">
-            <div className="grid grid-cols-2 gap-4">
+      <Card className="p-6">
+        <ol className="space-y-5">
+          {steps.map(step => (
+            <li key={step.title} className="flex gap-4">
+              {step.done ? <CheckCircle2 className="w-6 h-6 text-[#8FB8A3] shrink-0" />
+                : step.failed ? <XCircle className="w-6 h-6 text-red-400 shrink-0" />
+                : step.title.startsWith('Email') ? <Circle className="w-6 h-6 text-white/30 shrink-0" />
+                : <Clock className="w-6 h-6 text-amber-300 shrink-0" />}
               <div>
-                <p className="text-sm text-white/40 mb-1">KYC Status</p>
-                <p className="text-white capitalize">{comp.kycStatus}</p>
+                <p className="text-white">{step.title}</p>
+                <p className="text-sm text-white/50 mt-0.5">{step.detail}</p>
               </div>
-              <div>
-                <p className="text-sm text-white/40 mb-1">Accreditation</p>
-                <p className="text-white capitalize">{comp.accreditationStatus}</p>
-              </div>
-            </div>
-          </div>
-          
-          {completionPercentage < 100 && (
-            <div className="flex items-center gap-2 px-4 py-3 bg-yellow-500/10 border border-yellow-500/20 rounded-lg">
-              <AlertCircle className="w-5 h-5 text-yellow-500" />
-              <span className="text-sm text-yellow-500">{comp.total - comp.completed} items require attention</span>
-            </div>
-          )}
-        </div>
-      </div>
+            </li>
+          ))}
+        </ol>
+      </Card>
 
-      <div className="flex flex-wrap gap-2">
-        <button
-          onClick={() => setSelectedCategory(null)}
-          className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-            selectedCategory === null
-              ? 'bg-[#8FB8A3] text-[#0A0A0A]'
-              : 'bg-[#141414] border border-[#2A2A2A] text-white/60 hover:text-white'
-          }`}
-        >
-          All Requirements
-        </button>
-        {['identity', 'address', 'financial', 'accreditation'].map((cat) => (
-          <button
-            key={cat}
-            onClick={() => setSelectedCategory(cat)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium capitalize transition-colors ${
-              selectedCategory === cat
-                ? 'bg-[#8FB8A3] text-[#0A0A0A]'
-                : 'bg-[#141414] border border-[#2A2A2A] text-white/60 hover:text-white'
-            }`}
-          >
-            {cat}
-          </button>
-        ))}
-      </div>
-
-      <div className="space-y-4">
-        {filteredRequirements.map((req: any) => {
-          const CategoryIcon = getCategoryIcon(req.category);
-          return (
-            <div 
-              key={req.id}
-              className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-6"
-            >
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex items-start gap-4">
-                  <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${getStatusClass(req.status)}`}>
-                    <CategoryIcon className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-3 mb-1">
-                      <h3 className="font-medium text-white">{req.title}</h3>
-                      <span className={`px-2 py-0.5 rounded-full text-xs capitalize border ${getStatusClass(req.status)}`}>
-                        {req.status}
-                      </span>
-                    </div>
-                    <p className="text-white/60 text-sm">{req.description}</p>
-                    
-                    <div className="flex flex-wrap gap-2 mt-3">
-                      {req.documents?.map((doc: string, i: number) => (
-                        <span key={i} className="px-2 py-1 bg-[#1A1A1A] rounded text-xs text-white/50">
-                          {doc}
-                        </span>
-                      ))}
-                    </div>
-                    
-                    {req.uploadedFiles?.length > 0 && (
-                      <div className="mt-4 space-y-2">
-                        {req.uploadedFiles.map((file: string, i: number) => (
-                          <div 
-                            key={i}
-                            className="flex items-center gap-3 p-2 bg-green-500/5 border border-green-500/20 rounded-lg"
-                          >
-                            <FileText className="w-4 h-4 text-green-500" />
-                            <span className="text-sm text-white flex-1">{file}</span>
-                            <CheckCircle2 className="w-4 h-4 text-green-500" />
-                            <button className="p-1 hover:bg-[#2A2A2A] rounded">
-                              <Download className="w-4 h-4 text-white/40" />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-                
-                {req.status !== 'completed' && (
-                  <button
-                    onClick={() => setUploadingItem(req.id)}
-                    className="flex items-center gap-2 px-4 py-2 bg-[#8FB8A3] text-[#0A0A0A] rounded-lg font-medium hover:bg-[#7BA391] transition-colors"
-                  >
-                    <Upload className="w-4 h-4" />
-                    Upload
-                  </button>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="bg-[#1A1A1A] rounded-xl p-6">
-        <h3 className="text-lg font-medium text-white mb-2">Need Help?</h3>
-        <p className="text-white/50 text-sm mb-4">Our compliance team is available to assist you with any KYC/AML documentation questions.</p>
-        <div className="flex flex-wrap gap-3">
-          <a 
-            href="mailto:compliance@terravest.co"
-            className="flex items-center gap-2 px-4 py-2 bg-[#141414] border border-[#2A2A2A] rounded-lg text-white/70 hover:text-white hover:border-[#8FB8A3] transition-colors"
-          >
-            <Shield className="w-4 h-4" />
-            Contact Compliance Team
-          </a>
-          <button className="flex items-center gap-2 px-4 py-2 bg-[#141414] border border-[#2A2A2A] rounded-lg text-white/70 hover:text-white hover:border-[#8FB8A3] transition-colors">
-            <FileText className="w-4 h-4" />
-            Download KYC Guide
-          </button>
-        </div>
-      </div>
-
-      {uploadingItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setUploadingItem(null)} />
-          <div className="relative bg-[#141414] border border-[#2A2A2A] rounded-xl w-full max-w-md p-6">
-            <h3 className="text-xl font-semibold text-white mb-4">Upload Document</h3>
-            <div className="border-2 border-dashed border-[#2A2A2A] rounded-xl p-8 text-center hover:border-[#8FB8A3]/50 transition-colors cursor-pointer">
-              <Upload className="w-12 h-12 text-white/30 mx-auto mb-4" />
-              <p className="text-white mb-2">Drag and drop your file here</p>
-              <p className="text-white/40 text-sm">or click to browse</p>
-            </div>
-            <div className="flex gap-3 mt-6">
-              <button onClick={() => setUploadingItem(null)} className="flex-1 px-4 py-3 border border-[#2A2A2A] rounded-lg text-white/70 hover:text-white transition-colors">
-                Cancel
-              </button>
-              <button onClick={() => setUploadingItem(null)} className="flex-1 px-4 py-3 bg-[#8FB8A3] text-[#0A0A0A] rounded-lg font-medium hover:bg-[#7BA391] transition-colors">
-                Upload Document
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <Card className="p-6 space-y-2">
+        <h2 className="text-lg font-medium text-white">Keeping your details safe</h2>
+        <p className="text-sm text-white/60">
+          The portal does not collect identity documents. The team will contact you through a verified channel when checks are needed.
+          Please do not send passports, IDs or bank statements in messages.
+        </p>
+        <p className="text-sm text-white/60">
+          Questions? <Link to="/portal/messages" className="text-[#8FB8A3] hover:underline">Message the team</Link>.
+        </p>
+      </Card>
     </div>
   );
 }

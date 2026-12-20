@@ -1,46 +1,41 @@
 import { Router } from 'express';
+import { updateMe } from '../controllers/auth.controller';
 import {
   getDashboard,
-  getProfile,
-  updateProfile,
   getPortfolio,
   getCompanies,
-  getDocuments,
-  getNotifications,
-  markNotificationRead,
-  getMessages,
-  sendMessage,
   getOpportunities,
   getCapitalCalls,
   getTaxDocuments,
   getCompliance,
-  getReports,
-  getSettings,
-  updateSettings,
 } from '../controllers/portal.controller';
 import { requireAuth, requireInvestor } from '../middleware/auth';
 import { asyncHandler } from '../middleware/asyncHandler';
+import { createInvestmentRequest, getMyInvestmentRequests } from '../controllers/investmentRequest.controller';
+import { getInvestorPaymentConfiguration } from '../controllers/paymentConfiguration.controller';
+import { investorListDocuments, investorDownloadDocument } from '../controllers/document.controller';
+import { investorListConversations, investorGetConversation, investorStartConversation, investorReply } from '../controllers/conversation.controller';
 
 const router = Router();
 
 router.use(requireAuth, requireInvestor);
 
 router.get('/dashboard', asyncHandler(getDashboard));
-router.get('/profile', asyncHandler(getProfile));
-router.patch('/profile', asyncHandler(updateProfile));
+router.patch('/profile', asyncHandler(updateMe));
 router.get('/portfolio', asyncHandler(getPortfolio));
 router.get('/companies', asyncHandler(getCompanies));
-router.get('/documents', asyncHandler(getDocuments));
-router.get('/notifications', asyncHandler(getNotifications));
-router.patch('/notifications/:id/read', asyncHandler(markNotificationRead));
-router.get('/messages', asyncHandler(getMessages));
-router.post('/messages', asyncHandler(sendMessage));
+router.get('/documents', asyncHandler(investorListDocuments));
+router.get('/documents/:id/download', asyncHandler(investorDownloadDocument));
+router.get('/conversations', asyncHandler(investorListConversations));
+router.post('/conversations', asyncHandler(investorStartConversation));
+router.get('/conversations/:id', asyncHandler(investorGetConversation));
+router.post('/conversations/:id/messages', asyncHandler(investorReply));
 router.get('/opportunities', asyncHandler(getOpportunities));
+router.get('/investment-requests', asyncHandler(getMyInvestmentRequests));
+router.post('/investment-requests', asyncHandler(createInvestmentRequest));
 router.get('/capital-calls', asyncHandler(getCapitalCalls));
+router.get('/payment-configuration', asyncHandler(getInvestorPaymentConfiguration));
 router.get('/tax-documents', asyncHandler(getTaxDocuments));
 router.get('/compliance', asyncHandler(getCompliance));
-router.get('/reports', asyncHandler(getReports));
-router.get('/settings', asyncHandler(getSettings));
-router.patch('/settings', asyncHandler(updateSettings));
 
 export default router;

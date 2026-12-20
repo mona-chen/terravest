@@ -33,6 +33,7 @@ COPY --from=backend-build /app/server/package.json ./package.json
 RUN npx prisma generate
 
 COPY nginx.conf /etc/nginx/templates/default.conf.template
+COPY nginx-security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY start.sh /start.sh
 RUN chmod +x /start.sh
 

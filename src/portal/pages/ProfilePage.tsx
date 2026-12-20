@@ -1,19 +1,19 @@
-import { useState, useRef } from 'react';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { 
   User, 
   Mail, 
   Phone, 
   Building2, 
-  Camera,
   Save,
   Check,
   AlertCircle,
 } from 'lucide-react';
-import { formatDate } from '../data/store';
+import { formatDate } from '../components/admin/format';
 
 export default function ProfilePage() {
-  const { user, updateProfile, isLoading } = useAuth();
+  const { user, updateProfile, isSubmitting } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [formData, setFormData] = useState({
@@ -22,7 +22,7 @@ export default function ProfilePage() {
     phone: user?.investor?.phone || '',
     company: user?.investor?.company || '',
   });
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState('');
 
   const handleSave = async () => {
     const result = await updateProfile({
@@ -32,23 +32,12 @@ export default function ProfilePage() {
     });
     
     if (result.success) {
+      setError('');
       setIsEditing(false);
       setShowSuccess(true);
       setTimeout(() => setShowSuccess(false), 3000);
-    }
-  };
-
-  const handleAvatarClick = () => {
-    fileInputRef.current?.click();
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      // In a real app, upload the file and get the URL
-      // For demo, we'll just show a success message
-      setShowSuccess(true);
-      setTimeout(() => setShowSuccess(false), 3000);
+    } else {
+      setError(result.error || 'Your profile could not be saved.');
     }
   };
 
@@ -59,6 +48,10 @@ export default function ProfilePage() {
         <h1 className="text-2xl font-semibold text-white mb-1">Profile</h1>
         <p className="text-white/50">Manage your personal information and preferences</p>
       </div>
+
+      {error && (
+        <div role="alert" className="mb-6 p-4 bg-red-500/10 border border-red-500/30 rounded-lg text-red-300">{error}</div>
+      )}
 
       {/* Success Message */}
       {showSuccess && (
@@ -74,25 +67,8 @@ export default function ProfilePage() {
           <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-6">
             <div className="flex flex-col items-center">
               {/* Avatar */}
-              <div className="relative mb-4">
-                <img 
-                  src={user?.investor?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.name || '')}&background=8FB8A3&color=fff`} 
-                  alt={user?.name}
-                  className="w-24 h-24 rounded-full"
-                />
-                <button 
-                  onClick={handleAvatarClick}
-                  className="absolute bottom-0 right-0 w-8 h-8 bg-[#8FB8A3] rounded-full flex items-center justify-center hover:bg-[#7BA391] transition-colors"
-                >
-                  <Camera className="w-4 h-4 text-[#0A0A0A]" />
-                </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleFileChange}
-                  className="hidden"
-                />
+              <div aria-hidden className="mb-4 w-24 h-24 rounded-full bg-[#8FB8A3] text-[#0A0A0A] text-3xl font-semibold flex items-center justify-center">
+                {(user?.name || user?.email || '?').trim().charAt(0).toUpperCase()}
               </div>
 
               <h2 className="text-lg font-semibold text-white mb-1">{user?.name}</h2>
@@ -154,10 +130,10 @@ export default function ProfilePage() {
                   </button>
                   <button 
                     onClick={handleSave}
-                    disabled={isLoading}
+                    disabled={isSubmitting}
                     className="px-4 py-2 bg-[#8FB8A3] text-[#0A0A0A] rounded-lg text-sm font-medium hover:bg-[#7BA391] disabled:opacity-50 transition-colors flex items-center gap-2"
                   >
-                    {isLoading ? (
+                    {isSubmitting ? (
                       <div className="w-4 h-4 border-2 border-[#0A0A0A]/30 border-t-[#0A0A0A] rounded-full animate-spin" />
                     ) : (
                       <Save className="w-4 h-4" />
@@ -198,7 +174,7 @@ export default function ProfilePage() {
                     className="w-full bg-[#1A1A1A] border border-[#2A2A2A] rounded-lg pl-12 pr-4 py-3 text-white/50 cursor-not-allowed"
                   />
                 </div>
-                <p className="text-xs text-white/40 mt-1">Email cannot be changed. Contact support for assistance.</p>
+                <p className="text-xs text-white/40 mt-1">To change your sign-in email, <Link to="/portal/messages" className="text-[#8FB8A3] hover:underline">message the team</Link>.</p>
               </div>
 
               {/* Phone */}
@@ -244,10 +220,11 @@ export default function ProfilePage() {
                 <AlertCircle className="w-5 h-5 text-yellow-400" />
               </div>
               <div>
-                <h3 className="text-sm font-medium text-white mb-1">Security Notice</h3>
+                <h3 className="text-sm font-medium text-white mb-1">Password and email notifications</h3>
                 <p className="text-sm text-white/50">
-                  Your account information is protected with industry-standard encryption. 
-                  Never share your login credentials with anyone.
+                  Change your password or choose which updates we email you in{' '}
+                  <Link to="/portal/settings" className="text-[#8FB8A3] hover:underline">Settings</Link>.
+                  TerraVest will never ask for your password by email or message.
                 </p>
               </div>
             </div>

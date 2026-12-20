@@ -3,6 +3,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ExternalLink, ChevronDown } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import BrandLogo from './BrandLogo';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -51,7 +52,6 @@ export default function Navigation() {
   }, [isMobileMenuOpen]);
 
   const navLinks = [
-    { label: 'About', href: '#intro' },
     { label: 'Sectors', href: '#sectors' },
     { label: 'Approach', href: '#approach' },
     { label: 'Team', href: '#team' },
@@ -103,9 +103,7 @@ export default function Navigation() {
               to="/"
               className="magnetic relative z-50"
             >
-              <span className="font-sora text-xl lg:text-2xl font-semibold text-[#1A1A1A] tracking-tight">
-                TerraVest
-              </span>
+              <BrandLogo size="md" />
             </Link>
 
             {/* Desktop Navigation */}

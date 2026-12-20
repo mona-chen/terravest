@@ -1,8 +1,8 @@
 import { useRef, useEffect } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ArrowUpRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import BrandLogo from '@/components/BrandLogo';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -111,9 +111,7 @@ export default function Footer() {
               to="/"
               className="inline-block mb-6"
             >
-              <span className="font-sora text-2xl font-semibold text-white tracking-tight">
-                TerraVest
-              </span>
+              <BrandLogo tone="light" />
             </Link>
             <p className="text-body text-white/50 mb-8 max-w-sm leading-relaxed">
               Building profitable enterprises across Africa through disciplined 
@@ -165,18 +163,8 @@ export default function Footer() {
           <div className="lg:col-span-2 footer-item">
             <h4 className="text-caption text-white mb-6">Stay Updated</h4>
             <p className="text-sm text-white/50 mb-4">
-              Subscribe to our newsletter for insights and updates.
+              Newsletter subscriptions will be available here when the service is ready.
             </p>
-            <div className="flex">
-              <input
-                type="email"
-                placeholder="Your email"
-                className="flex-1 bg-white/5 border border-white/10 px-4 py-3 text-sm text-white placeholder-white/30 focus:outline-none focus:border-[#8FB8A3] transition-colors"
-              />
-              <button className="px-4 bg-[#8FB8A3] text-[#1A1A1A] hover:bg-white transition-colors duration-300">
-                <ArrowUpRight className="w-5 h-5" />
-              </button>
-            </div>
           </div>
         </div>
 
@@ -185,17 +173,7 @@ export default function Footer() {
           <p className="text-sm text-white/40">
             © {new Date().getFullYear()} TerraVest Holdings. All rights reserved.
           </p>
-          <div className="flex items-center gap-6">
-            <Link to="/privacy" className="text-sm text-white/40 hover:text-white transition-colors duration-300">
-              Privacy Policy
-            </Link>
-            <Link to="/terms" className="text-sm text-white/40 hover:text-white transition-colors duration-300">
-              Terms of Service
-            </Link>
-            <Link to="/cookies" className="text-sm text-white/40 hover:text-white transition-colors duration-300">
-              Cookie Policy
-            </Link>
-          </div>
+          <p className="text-sm text-white/40">Legal policies pending publication</p>
         </div>
       </div>
     </footer>

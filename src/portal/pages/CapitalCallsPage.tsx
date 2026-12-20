@@ -1,282 +1,125 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { AlertTriangle, CheckCircle2, Clock, ShieldAlert } from 'lucide-react';
+import type { CapitalCall } from '@/lib/api/types';
+import { portalApi } from '@/lib/api/portal.api';
 import { useData } from '../contexts/DataContext';
-import { 
-  DollarSign, 
-  TrendingDown, 
-  TrendingUp, 
-  Calendar, 
-  FileText,
-  CheckCircle2,
-  Clock,
-  AlertCircle,
-  Download,
-  ChevronDown,
-  ChevronUp,
-  Filter
-} from 'lucide-react';
+import { Card, Spinner, StatCard } from '../components/admin/ui';
+import { formatDate, formatMoney } from '../components/admin/format';
 
-const formatCurrency = (amount: number) => {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(amount);
-};
+type PaymentConfiguration = { contactEmail: string; contactPhone: string; settlementCurrency: string; instructions: string };
+type View = 'outstanding' | 'paid' | 'all';
 
-const formatDate = (dateStr: string) => {
-  if (!dateStr) return '-';
-  return new Date(dateStr).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-};
+const isOverdue = (call: CapitalCall, now: number) => call.status === 'OVERDUE' || (call.status === 'PENDING' && new Date(call.dueDate).getTime() < now);
 
 export default function CapitalCallsPage() {
   const { capitalCalls, isLoading } = useData();
-  const [activeTab, setActiveTab] = useState<'calls' | 'distributions'>('calls');
-  const [expandedItem, setExpandedItem] = useState<string | null>(null);
-  const [filterStatus, setFilterStatus] = useState<'all' | 'pending' | 'paid' | 'overdue'>('all');
-  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [view, setView] = useState<View>('outstanding');
+  const [open, setOpen] = useState<string | null>(null);
+  const [payment, setPayment] = useState<PaymentConfiguration | null | undefined>(undefined);
+  const [now] = useState(Date.now);
 
-  const calls = capitalCalls || [];
+  useEffect(() => {
+    portalApi.getPaymentConfiguration().then(setPayment).catch(() => setPayment(null));
+  }, []);
 
-  const filteredCalls = filterStatus === 'all' 
-    ? calls 
-    : calls.filter((c: any) => {
-        if (filterStatus === 'overdue') return c.status === 'PENDING' && new Date(c.dueDate) < new Date();
-        return c.status.toLowerCase() === filterStatus;
-      });
+  if (isLoading.capitalCalls && capitalCalls.length === 0) return <Spinner />;
 
-  const pendingCalls = calls.filter((c: any) => c.status === 'PENDING');
-  const totalCallsPending = pendingCalls.reduce((sum: number, c: any) => sum + (c.amount || 0), 0);
-  const totalPaid = calls.filter((c: any) => c.status === 'PAID').reduce((sum: number, c: any) => sum + (c.amount || 0), 0);
-
-  const getStatusIcon = (status: string, dueDate?: string) => {
-    if (status === 'PAID') return <CheckCircle2 className="w-5 h-5 text-green-500" />;
-    if (status === 'PENDING' && dueDate && new Date(dueDate) < new Date()) {
-      return <AlertCircle className="w-5 h-5 text-red-500" />;
-    }
-    return <Clock className="w-5 h-5 text-yellow-500" />;
-  };
-
-  const getStatusClass = (status: string, dueDate?: string) => {
-    if (status === 'PAID') return 'bg-green-500/10 text-green-500';
-    if (status === 'PENDING' && dueDate && new Date(dueDate) < new Date()) {
-      return 'bg-red-500/10 text-red-500';
-    }
-    return 'bg-yellow-500/10 text-yellow-500';
-  };
-
-  const getDisplayStatus = (status: string, dueDate?: string) => {
-    if (status === 'PAID') return 'paid';
-    if (status === 'PENDING' && dueDate && new Date(dueDate) < new Date()) {
-      return 'overdue';
-    }
-    return 'pending';
-  };
-
-  if (isLoading.capitalCalls) {
-    return (
-      <div className="flex items-center justify-center h-96">
-        <div className="w-8 h-8 border-2 border-[#8FB8A3]/30 border-t-[#8FB8A3] rounded-full animate-spin" />
-      </div>
-    );
-  }
+  const outstanding = capitalCalls.filter(c => c.status !== 'PAID');
+  const paid = capitalCalls.filter(c => c.status === 'PAID');
+  const overdue = outstanding.filter(c => isOverdue(c, now));
+  const sum = (list: CapitalCall[]) => list.reduce((total, c) => total + c.amount, 0);
+  const shown = view === 'outstanding' ? outstanding : view === 'paid' ? [...paid].reverse() : capitalCalls;
 
   return (
-    <div className="space-y-8 animate-fadeIn">
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-white mb-1">Capital Calls</h1>
-          <p className="text-white/50">Track capital calls and distributions</p>
-        </div>
+    <div className="space-y-6 animate-fadeIn">
+      <div>
+        <h1 className="text-2xl font-semibold text-white">Capital calls</h1>
+        <p className="text-white/50 mt-1">Payments requested for your commitments. A call is marked paid once the team confirms cleared funds.</p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-6">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 bg-red-500/10 rounded-lg flex items-center justify-center">
-              <TrendingDown className="w-5 h-5 text-red-500" />
-            </div>
-            <span className="text-white/50">Total Called</span>
-          </div>
-          <p className="text-3xl font-bold text-white">{formatCurrency(totalCallsPending)}</p>
-          <p className="text-sm text-white/40 mt-1">{pendingCalls.length} active</p>
-        </div>
-
-        <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-6">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 bg-green-500/10 rounded-lg flex items-center justify-center">
-              <TrendingUp className="w-5 h-5 text-green-500" />
-            </div>
-            <span className="text-white/50">Total Paid</span>
-          </div>
-          <p className="text-3xl font-bold text-green-400">{formatCurrency(totalPaid)}</p>
-          <p className="text-sm text-white/40 mt-1">Paid capital calls</p>
-        </div>
-
-        <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-6">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 bg-[#8FB8A3]/10 rounded-lg flex items-center justify-center">
-              <DollarSign className="w-5 h-5 text-[#8FB8A3]" />
-            </div>
-            <span className="text-white/50">Net Investment</span>
-          </div>
-          <p className="text-3xl font-bold text-white">{formatCurrency(totalCallsPending - totalPaid)}</p>
-          <p className="text-sm text-white/40 mt-1">Capital calls - Distributions</p>
-        </div>
+      <div className="grid sm:grid-cols-3 gap-3">
+        <StatCard label="Outstanding" value={formatMoney(sum(outstanding))} hint={`${outstanding.length} ${outstanding.length === 1 ? 'call' : 'calls'}`} accent />
+        <StatCard label="Overdue" value={<span className={overdue.length ? 'text-red-400' : ''}>{formatMoney(sum(overdue))}</span>} hint={overdue.length ? `${overdue.length} past due date` : 'Nothing overdue'} />
+        <StatCard label="Paid to date" value={formatMoney(sum(paid))} hint={`${paid.length} confirmed`} />
       </div>
 
-      <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-1 flex gap-1">
-        <button
-          onClick={() => setActiveTab('calls')}
-          className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-lg font-medium transition-colors ${
-            activeTab === 'calls'
-              ? 'bg-[#8FB8A3] text-[#0A0A0A]'
-              : 'text-white/60 hover:text-white hover:bg-[#1A1A1A]'
-          }`}
-        >
-          <TrendingDown className="w-4 h-4" />
-          Capital Calls
-          <span className="px-2 py-0.5 bg-[#0A0A0A]/20 rounded-full text-xs">
-            {calls.length}
-          </span>
-        </button>
-        <button
-          onClick={() => setActiveTab('distributions')}
-          className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-lg font-medium transition-colors ${
-            activeTab === 'distributions'
-              ? 'bg-[#8FB8A3] text-[#0A0A0A]'
-              : 'text-white/60 hover:text-white hover:bg-[#1A1A1A]'
-          }`}
-        >
-          <TrendingUp className="w-4 h-4" />
-          History
-          <span className="px-2 py-0.5 bg-[#0A0A0A]/20 rounded-full text-xs">
-            0
-          </span>
-        </button>
+      <div className="flex bg-[#141414] border border-[#2A2A2A] rounded-lg p-1 w-fit" role="group" aria-label="Show">
+        {(['outstanding', 'paid', 'all'] as const).map(v => (
+          <button key={v} onClick={() => setView(v)} aria-pressed={view === v}
+            className={`px-4 py-1.5 rounded-md text-sm capitalize transition-colors ${view === v ? 'bg-[#2A2A2A] text-white' : 'text-white/50 hover:text-white'}`}>
+            {v}
+          </button>
+        ))}
       </div>
 
-      {activeTab === 'calls' && (
-        <div className="flex items-center gap-2">
-          <Filter className="w-4 h-4 text-white/40" />
-          <span className="text-sm text-white/40">Filter:</span>
-          {(['all', 'pending', 'paid', 'overdue'] as const).map((status) => (
-            <button
-              key={status}
-              onClick={() => setFilterStatus(status)}
-              className={`px-3 py-1 rounded-full text-sm capitalize transition-colors ${
-                filterStatus === status
-                  ? 'bg-[#8FB8A3] text-[#0A0A0A]'
-                  : 'bg-[#1A1A1A] text-white/60 hover:text-white'
-              }`}
-            >
-              {status}
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="space-y-4">
-        {activeTab === 'calls' ? (
-          filteredCalls.length > 0 ? filteredCalls.map((call: any) => {
-            const displayStatus = getDisplayStatus(call.status, call.dueDate);
+      {shown.length === 0 ? (
+        <Card className="p-10 text-center">
+          <CheckCircle2 className="w-10 h-10 text-[#8FB8A3]/60 mx-auto mb-3" />
+          <p className="text-white/70">{view === 'outstanding' ? 'You have no outstanding capital calls.' : view === 'paid' ? 'No paid capital calls yet.' : 'No capital calls yet.'}</p>
+        </Card>
+      ) : (
+        <ul className="space-y-3">
+          {shown.map(call => {
+            const late = isOverdue(call, now);
+            const isPaid = call.status === 'PAID';
+            const expanded = open === call.id;
             return (
-              <div 
-                key={call.id}
-                className="bg-[#141414] border border-[#2A2A2A] rounded-xl overflow-hidden"
-              >
-                <div 
-                  className="p-6 cursor-pointer hover:bg-[#1A1A1A] transition-colors"
-                  onClick={() => setExpandedItem(expandedItem === call.id ? null : call.id)}
-                >
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex items-start gap-4">
-                      <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${getStatusClass(call.status, call.dueDate)}`}>
-                        {getStatusIcon(call.status, call.dueDate)}
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-3 mb-1">
-                          <h3 className="font-medium text-white">{call.title || call.id}</h3>
-                          <span className={`px-2 py-0.5 rounded-full text-xs capitalize ${getStatusClass(call.status, call.dueDate)}`}>
-                            {displayStatus}
-                          </span>
-                        </div>
-                        <p className="text-white/60 text-sm">{call.description || 'Capital call'}</p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-xl font-semibold text-white">{formatCurrency(call.amount || 0)}</p>
-                    </div>
-                  </div>
-                  
-                  <div className="flex items-center justify-between mt-4 pt-4 border-t border-[#2A2A2A]">
-                    <div className="flex items-center gap-6 text-sm">
-                      <span className="flex items-center gap-2 text-white/40">
-                        <Calendar className="w-4 h-4" />
-                        Due: {formatDate(call.dueDate)}
+              <li key={call.id}>
+                <Card className={`overflow-hidden ${late ? 'border-red-500/40' : ''}`}>
+                  <button onClick={() => setOpen(expanded ? null : call.id)} aria-expanded={expanded}
+                    className="w-full text-left p-5 flex items-start gap-4 hover:bg-white/[0.02] transition-colors">
+                    <span className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${isPaid ? 'bg-[#8FB8A3]/10' : late ? 'bg-red-500/10' : 'bg-amber-500/10'}`}>
+                      {isPaid ? <CheckCircle2 className="w-5 h-5 text-[#8FB8A3]" /> : late ? <AlertTriangle className="w-5 h-5 text-red-400" /> : <Clock className="w-5 h-5 text-amber-300" />}
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="text-white font-medium">{call.title}</span>
+                        <span className={`px-2 py-0.5 rounded-full text-xs ${isPaid ? 'bg-[#8FB8A3]/10 text-[#8FB8A3]' : late ? 'bg-red-500/10 text-red-300' : 'bg-amber-500/10 text-amber-300'}`}>
+                          {isPaid ? 'Paid' : late ? 'Overdue' : 'Due'}
+                        </span>
                       </span>
-                    </div>
-                    {expandedItem === call.id ? (
-                      <ChevronUp className="w-5 h-5 text-white/40" />
-                    ) : (
-                      <ChevronDown className="w-5 h-5 text-white/40" />
-                    )}
-                  </div>
-                </div>
-                
-                {expandedItem === call.id && (
-                  <div className="px-6 pb-6 border-t border-[#2A2A2A]">
-                    <div className="pt-4">
-                      <h4 className="text-sm font-medium text-white mb-3">Documents</h4>
-                      <div className="space-y-2">
-                        <button className="flex items-center gap-3 w-full p-3 bg-[#1A1A1A] rounded-lg hover:bg-[#2A2A2A] transition-colors">
-                          <FileText className="w-5 h-5 text-[#8FB8A3]" />
-                          <span className="text-sm text-white flex-1 text-left">Capital Call Notice</span>
-                          <Download className="w-4 h-4 text-white/40" />
-                        </button>
-                      </div>
-                      
-                      {call.status !== 'PAID' && (
-                        <button 
-                          onClick={() => setShowPaymentModal(true)}
-                          className="mt-4 w-full flex items-center justify-center gap-2 px-4 py-3 bg-[#8FB8A3] text-[#0A0A0A] rounded-lg font-medium hover:bg-[#7BA391] transition-colors"
-                        >
-                          <DollarSign className="w-5 h-5" />
-                          Pay Now
-                        </button>
+                      <span className="block text-sm text-white/50 mt-1">
+                        {isPaid ? `Confirmed ${call.paidAt ? formatDate(call.paidAt) : ''}` : `${late ? 'Was due' : 'Due'} ${formatDate(call.dueDate)}`}
+                      </span>
+                    </span>
+                    <span className="text-lg font-semibold text-white">{formatMoney(call.amount)}</span>
+                  </button>
+                  {expanded && (
+                    <div className="px-5 pb-5 pt-1 border-t border-[#2A2A2A] space-y-4">
+                      {call.description && <p className="text-sm text-white/70 pt-4 whitespace-pre-wrap">{call.description}</p>}
+                      {isPaid ? (
+                        <p className="text-sm text-white/60 pt-4">Payment reference: <span className="text-white font-mono">{call.paymentReference ?? 'recorded by the team'}</span></p>
+                      ) : (
+                        <PaymentInstructions payment={payment} />
                       )}
                     </div>
-                  </div>
-                )}
-              </div>
+                  )}
+                </Card>
+              </li>
             );
-          }) : (
-            <div className="text-center py-16 text-white/50">No capital calls found</div>
-          )
-        ) : (
-          <div className="text-center py-16 text-white/50">No distribution history</div>
-        )}
-      </div>
-
-      {showPaymentModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setShowPaymentModal(false)} />
-          <div className="relative bg-[#141414] border border-[#2A2A2A] rounded-xl w-full max-w-md p-6 animate-fadeIn">
-            <button onClick={() => setShowPaymentModal(false)} className="absolute top-4 right-4 text-white/40 hover:text-white">Close</button>
-            <h3 className="text-xl font-semibold text-white mb-4">Payment Instructions</h3>
-            <p className="text-white/70 mb-4">Please transfer the amount to the following account:</p>
-            <div className="bg-[#1A1A1A] rounded-lg p-4 text-sm text-white/80">
-              <p>Bank: TerraVest Bank</p>
-              <p>Account: 1234567890</p>
-              <p>Reference: Your Investor ID</p>
-            </div>
-          </div>
-        </div>
+          })}
+        </ul>
       )}
+    </div>
+  );
+}
+
+function PaymentInstructions({ payment }: { payment: PaymentConfiguration | null | undefined }) {
+  if (payment === undefined) return <p className="text-sm text-white/50 pt-4">Loading payment instructions…</p>;
+  return (
+    <div className="pt-4 space-y-3">
+      {payment ? (
+        <div className="bg-[#1A1A1A] rounded-lg p-4 text-sm text-white/80 space-y-2">
+          <p className="text-white font-medium">How to pay</p>
+          <p className="whitespace-pre-wrap">{payment.instructions}</p>
+          <p className="text-white/60">Settlement currency: {payment.settlementCurrency}</p>
+          <p className="text-white/60">Verified contact: {payment.contactEmail}{payment.contactPhone ? ` · ${payment.contactPhone}` : ''}</p>
+        </div>
+      ) : (
+        <p className="text-sm text-amber-200">Verified payment instructions have not been published yet. Please don't send funds; <Link to="/portal/messages" className="underline">message the team</Link> instead.</p>
+      )}
+      <p className="flex gap-2 text-xs text-white/50"><ShieldAlert className="w-4 h-4 shrink-0 text-amber-300" /> TerraVest never changes bank details by email. If you receive different details, confirm them with the team before paying.</p>
     </div>
   );
 }

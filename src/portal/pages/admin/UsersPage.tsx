@@ -1,37 +1,69 @@
 import { useState, useEffect } from 'react';
 import { adminApi } from '@/lib/api';
+import type { AdminUser } from '@/lib/api/admin.api';
+import { getErrorMessage } from '../../components/admin/format';
 import { 
   Search, 
   Filter, 
-  Plus, 
-  MoreHorizontal,
   Mail,
   CheckCircle2,
   XCircle,
-  Edit2,
-  Trash2,
-  Download,
+  Clock,
 } from 'lucide-react';
 
 const roles = ['All', 'Investor', 'Admin'];
-const statuses = ['All', 'Active', 'Inactive'];
+const statuses = ['All', 'Pending', 'Active', 'Inactive'];
 
 export default function UsersPage() {
-  const [users, setUsers] = useState<any[]>([]);
+  const [users, setUsers] = useState<AdminUser[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedRole, setSelectedRole] = useState('All');
   const [selectedStatus, setSelectedStatus] = useState('All');
   const [showFilters, setShowFilters] = useState(false);
   const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
-  const [showAddModal, setShowAddModal] = useState(false);
+  const [actionError, setActionError] = useState('');
+  const [reviewUser, setReviewUser] = useState<AdminUser | null>(null);
+  const [evidenceReference, setEvidenceReference] = useState('');
+  const [reviewNote, setReviewNote] = useState('');
+  const [attested, setAttested] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+
+  const submitReview = async (decision: 'APPROVED' | 'REJECTED') => {
+    if (!reviewUser) return;
+    setActionError('');
+    setReviewing(true);
+    try {
+      const updated = await adminApi.reviewInvestorEligibility(reviewUser.id, { decision, evidenceReference, note: reviewNote, attested: true });
+      setUsers(prev => prev.map(user => user.id === updated.id ? updated : user));
+      setReviewUser(null);
+      setEvidenceReference('');
+      setReviewNote('');
+      setAttested(false);
+    } catch (cause) {
+      setActionError(getErrorMessage(cause, 'Review could not be recorded. Check the evidence reference and try again.'));
+    } finally { setReviewing(false); }
+  };
+
+  const updateStatuses = async (ids: string[], status: 'ACTIVE' | 'INACTIVE') => {
+    setActionError('');
+    try {
+      const targets = users.filter(user => ids.includes(user.id) && user.role === 'INVESTOR');
+      const updated = await Promise.all(targets.map(user => adminApi.updateUser(user.id, { status })));
+      setUsers(prev => prev.map(user => updated.find(item => item.id === user.id) || user));
+      setSelectedUsers([]);
+    } catch {
+      setActionError('Some accounts could not be updated. Refresh to see the current status.');
+    }
+  };
 
   useEffect(() => {
     const fetchUsers = async () => {
       try {
         const data = await adminApi.getUsers();
         setUsers(data);
-      } catch (err) {
+      } catch (cause) {
+        setActionError(getErrorMessage(cause, 'Users could not be loaded. Refresh the page to try again.'));
       } finally {
         setIsLoading(false);
       }
@@ -39,7 +71,7 @@ export default function UsersPage() {
     fetchUsers();
   }, []);
 
-  const filteredUsers = users.filter((user: any) => {
+  const filteredUsers = users.filter(user => {
     const name = user?.name || '';
     const email = user?.email || '';
     const matchesSearch = name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -61,7 +93,7 @@ export default function UsersPage() {
     if (selectedUsers.length === filteredUsers.length) {
       setSelectedUsers([]);
     } else {
-      setSelectedUsers(filteredUsers.map((u: any) => u.id));
+      setSelectedUsers(filteredUsers.map(u => u.id));
     }
   };
 
@@ -80,20 +112,9 @@ export default function UsersPage() {
           <h1 className="text-2xl font-semibold text-white mb-1">Users</h1>
           <p className="text-white/50">Manage platform users and permissions</p>
         </div>
-        <div className="flex items-center gap-3">
-          <button className="flex items-center gap-2 px-4 py-2 bg-[#141414] border border-[#2A2A2A] rounded-lg text-white/70 hover:text-white hover:border-[#8FB8A3] transition-colors">
-            <Download className="w-4 h-4" />
-            <span className="hidden sm:inline text-sm">Export</span>
-          </button>
-          <button 
-            onClick={() => setShowAddModal(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-[#8FB8A3] text-[#0A0A0A] rounded-lg font-medium hover:bg-[#7BA391] transition-colors"
-          >
-            <Plus className="w-4 h-4" />
-            <span className="text-sm">Add User</span>
-          </button>
-        </div>
+        <p className="text-sm text-white/50">New investors register through the portal and wait for approval.</p>
       </div>
+      {actionError && <p role="alert" className="text-red-400">{actionError}</p>}
 
       <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-4">
         <div className="flex flex-col lg:flex-row gap-4">
@@ -151,14 +172,8 @@ export default function UsersPage() {
         <div className="flex items-center gap-3 p-3 bg-[#8FB8A3]/10 border border-[#8FB8A3]/30 rounded-lg">
           <span className="text-sm text-[#8FB8A3]">{selectedUsers.length} selected</span>
           <div className="flex-1" />
-          <button className="px-3 py-1.5 text-sm text-white/70 hover:text-white bg-[#1A1A1A] rounded-lg transition-colors">
-            Activate
-          </button>
-          <button className="px-3 py-1.5 text-sm text-white/70 hover:text-white bg-[#1A1A1A] rounded-lg transition-colors">
+          <button onClick={() => updateStatuses(selectedUsers, 'INACTIVE')} className="px-3 py-1.5 text-sm text-white/70 hover:text-white bg-[#1A1A1A] rounded-lg transition-colors">
             Deactivate
-          </button>
-          <button className="px-3 py-1.5 text-sm text-red-400 hover:bg-red-500/10 rounded-lg transition-colors">
-            Delete
           </button>
         </div>
       )}
@@ -183,7 +198,7 @@ export default function UsersPage() {
             </tr>
           </thead>
           <tbody>
-            {filteredUsers.map((user: any) => (
+            {filteredUsers.map(user => (
               <tr key={user.id} className="border-b border-[#2A2A2A] hover:bg-[#1A1A1A] transition-colors">
                 <td className="py-4 px-6">
                   <input 
@@ -224,23 +239,21 @@ export default function UsersPage() {
                 <td className="py-4 px-6">
                   <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${
                     user.status === 'ACTIVE' ? 'bg-green-500/10 text-green-400' :
+                    user.status === 'PENDING' ? 'bg-amber-500/10 text-amber-300' :
                     'bg-red-500/10 text-red-400'
                   }`}>
-                    {user.status === 'ACTIVE' ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
-                    {user.status}
+                    {user.status === 'ACTIVE' ? <CheckCircle2 className="w-3 h-3" /> : user.status === 'PENDING' ? <Clock className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
+                    {user.status === 'PENDING' ? 'Awaiting review' : user.status === 'ACTIVE' ? 'Active' : 'Inactive'}
                   </span>
+                  {user.role === 'INVESTOR' && !user.emailVerifiedAt && (
+                    <span className="block mt-1.5 text-xs text-white/40">Email not confirmed</span>
+                  )}
                 </td>
                 <td className="py-4 px-6">
                   <div className="flex items-center gap-1">
-                    <button className="p-2 text-white/30 hover:text-white hover:bg-[#2A2A2A] rounded-lg transition-colors">
-                      <Edit2 className="w-4 h-4" />
-                    </button>
-                    <button className="p-2 text-white/30 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors">
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                    <button className="p-2 text-white/30 hover:text-white hover:bg-[#2A2A2A] rounded-lg transition-colors">
-                      <MoreHorizontal className="w-4 h-4" />
-                    </button>
+                    {user.role === 'INVESTOR' && (user.status === 'ACTIVE'
+                      ? <button onClick={() => updateStatuses([user.id], 'INACTIVE')} className="px-2 py-1 text-sm text-[#8FB8A3] hover:underline">Deactivate</button>
+                      : <button onClick={() => setReviewUser(user)} className="px-2 py-1 text-sm text-[#8FB8A3] hover:underline">Review eligibility</button>)}
                   </div>
                 </td>
               </tr>
@@ -259,22 +272,27 @@ export default function UsersPage() {
         )}
       </div>
 
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setShowAddModal(false)} />
-          <div className="relative bg-[#141414] border border-[#2A2A2A] rounded-xl w-full max-w-md p-6">
-            <h3 className="text-xl font-semibold text-white mb-4">Add New User</h3>
-            <div className="space-y-4">
-              <input type="text" className="w-full bg-[#1A1A1A] border border-[#2A2A2A] rounded-lg px-4 py-2.5 text-white" placeholder="Full Name" />
-              <input type="email" className="w-full bg-[#1A1A1A] border border-[#2A2A2A] rounded-lg px-4 py-2.5 text-white" placeholder="Email" />
-              <div className="flex gap-3 pt-4">
-                <button onClick={() => setShowAddModal(false)} className="flex-1 px-4 py-2.5 border border-[#2A2A2A] rounded-lg text-white/70 hover:text-white">Cancel</button>
-                <button onClick={() => setShowAddModal(false)} className="flex-1 px-4 py-2.5 bg-[#8FB8A3] text-[#0A0A0A] rounded-lg font-medium">Add User</button>
-              </div>
-            </div>
-          </div>
+      {reviewUser && <div role="dialog" aria-modal="true" aria-label="Review investor eligibility" className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+        <div className="w-full max-w-lg bg-[#141414] border border-[#2A2A2A] rounded-xl p-6 space-y-4">
+          <h2 className="text-xl font-semibold text-white">Manual eligibility review</h2>
+          <p className="text-white/60">{reviewUser.name || reviewUser.email} · {reviewUser.email}</p>
+          {!reviewUser.emailVerifiedAt && (
+            <p role="note" className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-sm text-amber-200">
+              This applicant has not confirmed their email address yet, so they can't be approved. You can still reject the application.
+            </p>
+          )}
+          <p className="text-sm text-white/50">Complete identity, eligibility, and sanctions checks through your approved offline process. Enter the internal case reference; do not put identity documents or sensitive details here.</p>
+          <label className="block text-sm text-white/70">Internal case reference
+            <input value={evidenceReference} onChange={event => setEvidenceReference(event.target.value)} minLength={8} maxLength={160} className="mt-2 w-full bg-[#1A1A1A] border border-[#2A2A2A] rounded-lg p-3 text-white" />
+          </label>
+          <label className="block text-sm text-white/70">Review note
+            <textarea value={reviewNote} onChange={event => setReviewNote(event.target.value)} maxLength={2000} className="mt-2 w-full bg-[#1A1A1A] border border-[#2A2A2A] rounded-lg p-3 text-white" />
+          </label>
+          <label className="flex items-start gap-2 text-sm text-white/70"><input type="checkbox" checked={attested} onChange={event => setAttested(event.target.checked)} className="mt-1" />I completed the required checks and recorded their evidence in the referenced case.</label>
+          <div className="flex flex-wrap gap-3"><button disabled={reviewing || !attested || evidenceReference.trim().length < 8 || !reviewUser.emailVerifiedAt} onClick={() => submitReview('APPROVED')} className="px-4 py-2 bg-[#8FB8A3] text-black rounded-lg disabled:opacity-50">Approve and activate</button><button disabled={reviewing || !attested || evidenceReference.trim().length < 8} onClick={() => submitReview('REJECTED')} className="px-4 py-2 border border-red-500/40 text-red-400 rounded-lg disabled:opacity-50">Reject</button><button onClick={() => setReviewUser(null)} className="px-4 py-2 border border-[#2A2A2A] text-white rounded-lg">Cancel</button></div>
         </div>
-      )}
+      </div>}
+
     </div>
   );
 }

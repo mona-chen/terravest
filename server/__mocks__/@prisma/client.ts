@@ -6,6 +6,9 @@ export const mockDelete = jest.fn();
 export const mockCount = jest.fn();
 export const mockAggregate = jest.fn();
 export const mockGroupBy = jest.fn();
+export const mockFindFirst = jest.fn();
+export const mockUpdateMany = jest.fn();
+export const Prisma = jest.requireActual('@prisma/client').Prisma;
 
 export class PrismaClient {
   user = {
@@ -69,6 +72,16 @@ export class PrismaClient {
     create: mockCreate,
     update: mockUpdate,
     count: mockCount,
+    updateMany: mockUpdateMany,
+    findUniqueOrThrow: mockFindUnique,
+  };
+  investmentRequest = {
+    findUnique: mockFindUnique,
+    findUniqueOrThrow: mockFindUnique,
+    findFirst: mockFindFirst,
+    findMany: mockFindMany,
+    create: mockCreate,
+    updateMany: mockUpdateMany,
   };
   portfolioHolding = {
     findUnique: mockFindUnique,

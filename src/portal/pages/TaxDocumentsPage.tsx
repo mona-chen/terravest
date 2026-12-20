@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+import { documentsApi } from '@/lib/api/documents.api';
 import { useState } from 'react';
 import { useData } from '../contexts/DataContext';
 import { 
@@ -23,6 +25,15 @@ const formatCurrency = (amount: number) => {
 
 export default function TaxDocumentsPage() {
   const { taxDocuments, isLoading } = useData();
+  const [downloadError, setDownloadError] = useState('');
+  const download = async (doc: { id: string; name: string }) => {
+    setDownloadError('');
+    try {
+      await documentsApi.investorDownload(doc);
+    } catch {
+      setDownloadError('The download failed. Try again, or message the team if it keeps happening.');
+    }
+  };
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedYear, setSelectedYear] = useState<number | 'all'>('all');
   const [expandedDoc, setExpandedDoc] = useState<string | null>(null);
@@ -68,18 +79,19 @@ export default function TaxDocumentsPage() {
 
   return (
     <div className="space-y-8 animate-fadeIn">
+      {downloadError && <p role="alert" className="p-3 rounded-lg border border-red-500/30 bg-red-500/10 text-sm text-red-300">{downloadError}</p>}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-white mb-1">Tax Documents</h1>
           <p className="text-white/50">Access your tax forms and statements</p>
         </div>
-        <a 
-          href="mailto:tax@terravest.co"
+        <Link 
+          to="/portal/messages"
           className="flex items-center gap-2 px-4 py-2 bg-[#141414] border border-[#2A2A2A] rounded-lg text-white/70 hover:text-white hover:border-[#8FB8A3] transition-colors"
         >
           <Mail className="w-4 h-4" />
-          Contact Tax Team
-        </a>
+          Ask the team
+        </Link>
       </div>
 
       <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-6">
@@ -109,10 +121,10 @@ export default function TaxDocumentsPage() {
         <div>
           <h4 className="font-medium text-yellow-500 mb-1">Important Tax Information</h4>
           <p className="text-sm text-white/60">
-            Tax documents are typically issued by March 15th each year. Please consult with your tax advisor 
-            for guidance on reporting your investment income. Contact our tax team at{' '}
-            <a href="mailto:tax@terravest.co" className="text-[#8FB8A3] hover:underline">tax@terravest.co</a>{' '}
-            for any questions.
+            Tax documents appear here when the team issues them, and you are notified when they do.
+            Please consult your tax advisor on reporting your investment income, and{' '}
+            <Link to="/portal/messages" className="text-[#8FB8A3] hover:underline">message the team</Link>{' '}
+            with any questions.
           </p>
         </div>
       </div>
@@ -206,7 +218,7 @@ export default function TaxDocumentsPage() {
                 {expandedDoc === doc.id && (
                   <div className="px-6 pb-6 border-t border-[#2A2A2A]">
                     <div className="pt-4">
-                      <button className="flex items-center gap-2 px-4 py-3 bg-[#8FB8A3] text-[#0A0A0A] rounded-lg font-medium hover:bg-[#7BA391] transition-colors">
+                      <button onClick={() => download(doc)} className="flex items-center gap-2 px-4 py-3 bg-[#8FB8A3] text-[#0A0A0A] rounded-lg font-medium hover:bg-[#7BA391] transition-colors">
                         <Download className="w-5 h-5" />
                         Download {doc.name}
                       </button>
@@ -258,7 +270,7 @@ export default function TaxDocumentsPage() {
                 {expandedDoc === doc.id && (
                   <div className="px-6 pb-6 border-t border-[#2A2A2A]">
                     <div className="pt-4">
-                      <button className="flex items-center gap-2 px-4 py-3 bg-[#8FB8A3] text-[#0A0A0A] rounded-lg font-medium hover:bg-[#7BA391] transition-colors">
+                      <button onClick={() => download(doc)} className="flex items-center gap-2 px-4 py-3 bg-[#8FB8A3] text-[#0A0A0A] rounded-lg font-medium hover:bg-[#7BA391] transition-colors">
                         <Download className="w-5 h-5" />
                         Download {doc.name}
                       </button>

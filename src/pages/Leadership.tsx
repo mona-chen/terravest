@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import CustomCursor from '../components/CustomCursor';
+import { initialsAvatar } from '@/lib/initialsAvatar';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -173,7 +174,7 @@ export default function Leadership() {
         <div className="max-w-7xl mx-auto px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <Link to="/" className="font-sora text-xl font-semibold text-[#1A1A1A]">
-              TerraVest
+              <img src="/logo.svg" alt="TerraVest" className="w-8 h-8" />
             </Link>
             <Link 
               to="/" 
@@ -226,7 +227,8 @@ export default function Leadership() {
                     className="w-full h-full object-cover"
                     onError={(e) => {
                       const target = e.target as HTMLImageElement;
-                      target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(leader.name)}&background=8FB8A3&color=fff&size=512`;
+                      target.onerror = null;
+                      target.src = initialsAvatar(leader.name);
                     }}
                   />
                 </div>
@@ -351,7 +353,7 @@ export default function Leadership() {
       <footer className="bg-[#0F0F0F] py-12 px-6 lg:px-8">
         <div className="max-w-7xl mx-auto text-center">
           <Link to="/" className="inline-block mb-4">
-            <span className="font-sora text-2xl font-semibold text-white">TerraVest</span>
+            <img src="/logo.svg" alt="TerraVest" className="w-10 h-10 mx-auto" />
           </Link>
           <p className="text-white/50 text-sm">
             © {new Date().getFullYear()} TerraVest Holdings. All rights reserved.

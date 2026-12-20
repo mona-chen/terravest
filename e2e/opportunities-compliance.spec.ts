@@ -120,22 +120,15 @@ test.describe('Compliance', () => {
   });
 
   test('should display compliance header', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: /Compliance \& KYC/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^Compliance$/i })).toBeVisible();
   });
 
-  test('should display KYC status', async ({ page }) => {
-    await expect(page.getByText(/KYC Status/i)).toBeVisible();
+  test('should show email confirmation and eligibility review steps', async ({ page }) => {
+    await expect(page.getByText('Email address confirmed')).toBeVisible();
+    await expect(page.getByText('Eligibility and identity review')).toBeVisible();
   });
 
-  test('should display accreditation status', async ({ page }) => {
-    await expect(page.getByText('Accreditation', { exact: true }).first()).toBeVisible();
-  });
-
-  test('should display compliance requirements', async ({ page }) => {
-    await expect(page.getByRole('button', { name: /All Requirements/i })).toBeVisible();
-  });
-
-  test('should display compliance status', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: /Compliance Status/i })).toBeVisible();
+  test('should not ask for identity documents in the portal', async ({ page }) => {
+    await expect(page.getByText(/does not collect identity documents/i)).toBeVisible();
   });
 });

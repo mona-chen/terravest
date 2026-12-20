@@ -192,7 +192,7 @@ export default function HeroSection() {
   return (
     <section 
       ref={sectionRef}
-      className="min-h-screen relative flex items-center overflow-hidden" 
+      className="min-h-screen relative flex items-start lg:items-center overflow-hidden"
       id="hero"
     >
       {/* Background Image with dramatic scale and parallax */}
@@ -284,7 +284,7 @@ export default function HeroSection() {
       </div>
 
       {/* Content */}
-      <div className="container relative z-10 pt-32 pb-20">
+      <div className="container relative z-10" style={{ paddingTop: '8rem', paddingBottom: '5rem' }}>
         <div className="max-w-4xl">
           {/* Tagline */}
           <div ref={taglineRef} className="mb-8">

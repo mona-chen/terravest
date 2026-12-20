@@ -2,7 +2,7 @@ export interface ProfileUpdate {
   name?: string;
   phone?: string;
   company?: string;
-  avatar?: string;
+  emailNotifications?: boolean;
 }
 
 export interface User {
@@ -11,6 +11,7 @@ export interface User {
   name: string;
   role: 'ADMIN' | 'INVESTOR';
   status: 'ACTIVE' | 'INACTIVE' | 'PENDING';
+  emailNotifications?: boolean;
   investor?: Investor;
 }
 
@@ -85,6 +86,8 @@ export interface PortfolioHolding {
   change: number;
   changePercent: number;
   status: 'ACTIVE' | 'PENDING' | 'EXITED';
+  createdAt: string;
+  exitedAt?: string | null;
 }
 
 export interface Document {
@@ -134,8 +137,29 @@ export interface Opportunity {
   targetAmount: number;
   raisedAmount: number;
   minInvestment: number;
+  minimumInvestment: number;
   maxInvestment?: number;
-  status: 'OPEN' | 'CLOSED' | 'FUNDED';
+  unitPrice: number;
+  terms: string;
+  riskDisclosure: string;
+  closesAt: string | null;
+  createdAt: string;
+  status: 'OPEN' | 'CLOSED';
+  /** Open and before its closing date. */
+  isAcceptingRequests: boolean;
+}
+
+export interface InvestmentRequest {
+  id: string;
+  investorId: string;
+  opportunityId: string;
+  amount: number;
+  status: 'PENDING' | 'CONTACTED' | 'DECLINED' | 'FUNDED';
+  paymentReference?: string | null;
+  verifiedAt?: string | null;
+  createdAt: string;
+  opportunity?: { title: string };
+  investor?: { email: string; user: { name: string | null } };
 }
 
 export interface CapitalCall {
@@ -145,5 +169,7 @@ export interface CapitalCall {
   amount: number;
   dueDate: string;
   status: 'PENDING' | 'PAID' | 'OVERDUE';
-  paidAt?: string;
+  paidAt?: string | null;
+  paymentReference?: string | null;
+  createdAt?: string;
 }

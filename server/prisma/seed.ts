@@ -1,9 +1,12 @@
-import { PrismaClient, Prisma } from '@prisma/client'
+import { PrismaClient, Prisma, Company, Investor, User, PortfolioStatus, OpportunityStatus, CapitalCallStatus } from '@prisma/client'
 import bcrypt from 'bcryptjs'
 
 const prisma = new PrismaClient()
 
 async function main() {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Demo seed is disabled in production');
+  }
   console.log('Starting Prisma seed...')
 
   const adminHashed = await bcrypt.hash('admin123', 10)
@@ -14,6 +17,7 @@ async function main() {
       name: 'System Administrator',
       role: 'ADMIN',
       status: 'ACTIVE',
+      emailVerifiedAt: new Date(),
     },
   })
   console.log('Created Admin User:', admin.id)
@@ -27,7 +31,7 @@ async function main() {
     { name: 'TechVentures Africa', sector: 'Technology', description: 'Venture builder for African tech startups.', founded: '2018', headquarters: 'Lagos, Nigeria', website: 'https://techventures.africa', logo: '', valuation: '200000000', revenue: '50000000', employees: 320, metricsRevenueGrowth: '35.6', metricsProfitMargin: '32.0', metricsCustomerCount: 450, metricsMarketShare: '8.5' },
     { name: 'Yaoundé Medical Center', sector: 'Healthcare', description: 'Private healthcare network with 4 hospitals.', founded: '2008', headquarters: 'Yaoundé, Cameroon', website: 'https://ymc.cm', logo: '', valuation: '60000000', revenue: '9000000', employees: 180, metricsRevenueGrowth: '6.8', metricsProfitMargin: '15.5', metricsCustomerCount: 5600, metricsMarketShare: '12.0' },
   ]
-  const companies: any[] = []
+  const companies: Company[] = []
   for (const row of cData) {
     const comp = await prisma.company.create({
       data: {
@@ -58,7 +62,7 @@ async function main() {
     { first: 'Amara', last: 'Okafor', email: 'amara.o@email.com' },
     { first: 'David', last: 'Kimani', email: 'd.kimani@email.com' },
   ]
-  const investors: any[] = []
+  const investors: { user: User; investor: Investor }[] = []
   const investorPassword = await bcrypt.hash('password123', 10)
   for (const info of investorInfos) {
     const user = await prisma.user.create({ data: {
@@ -67,6 +71,7 @@ async function main() {
       name: info.first + ' ' + info.last,
       role: 'INVESTOR',
       status: 'ACTIVE',
+      emailVerifiedAt: new Date(),
     }})
     const inv = await prisma.investor.create({ data: {
       userId: user.id,
@@ -102,7 +107,7 @@ async function main() {
       shares: d(h.shares),
       purchasePrice: d(h.price),
       currentPrice: d(h.current),
-      status: h.status as any,
+      status: h.status as PortfolioStatus,
     }})
     console.log('Created PortfolioHolding for', comp.name, 'and investor', inv.id)
   }
@@ -176,7 +181,7 @@ async function main() {
       raisedAmount: d(o.raisedAmount),
       minimumInvestment: d(o.minimumInvestment),
       maxInvestment: o.maxInvestment ? d(o.maxInvestment) : null,
-      status: o.status as any,
+      status: o.status as OpportunityStatus,
     }})
     console.log('Created Opportunity for', comp.name)
   }
@@ -193,7 +198,7 @@ async function main() {
       description: c.description,
       amount: d(c.amount),
       dueDate: c.dueDate,
-      status: c.status as any,
+      status: c.status as CapitalCallStatus,
       paidAt: c.status === 'PAID' ? new Date() : null,
     }})
     console.log('Created CapitalCall for investor', inv.id)

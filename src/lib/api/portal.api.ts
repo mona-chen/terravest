@@ -1,66 +1,24 @@
 import { apiClient } from './client';
 import { ENDPOINTS } from './endpoints';
+import type { PortalDocument } from './documents.api';
 import type {
   DashboardData,
-  User,
   PortfolioHolding,
   Company,
-  Document,
-  Notification,
-  Message,
   Opportunity,
   CapitalCall,
+  InvestmentRequest,
 } from './types';
 
-export interface ComplianceRequirement {
-  id: string;
-  category: 'identity' | 'address' | 'financial' | 'accreditation';
-  title: string;
-  description: string;
-  status: 'completed' | 'pending' | 'required';
-  documents: string[];
-  uploadedFiles?: string[];
-}
-
 export interface ComplianceData {
-  overall: string;
-  completed: number;
-  total: number;
-  lastUpdated: string;
-  nextReview: string;
-  requirements: ComplianceRequirement[];
-  kycStatus: string;
-  accreditationStatus: string;
-}
-
-export interface ReportItem {
-  id: string;
-  name: string;
-  type: string;
-  date: string;
-  status: string;
-}
-
-export interface SettingsData {
-  emailNotifications: boolean;
-  smsNotifications: boolean;
-  marketingEmails: boolean;
-  portfolioUpdates: boolean;
-  documentAlerts: boolean;
-  dividendNotifications: boolean;
-  marketNews: boolean;
-  twoFactorEnabled: boolean;
+  emailConfirmedAt: string | null;
+  eligibilityStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
+  eligibilityReviewedAt: string | null;
 }
 
 export const portalApi = {
   getDashboard: () =>
     apiClient.get<DashboardData>(ENDPOINTS.PORTAL.DASHBOARD),
-
-  getProfile: () =>
-    apiClient.get<{ user: User }>(ENDPOINTS.PORTAL.PROFILE),
-
-  updateProfile: (data: Partial<User>) =>
-    apiClient.patch<{ user: User }>(ENDPOINTS.PORTAL.PROFILE, data),
 
   getPortfolio: () =>
     apiClient.get<PortfolioHolding[]>(ENDPOINTS.PORTAL.PORTFOLIO),
@@ -69,38 +27,24 @@ export const portalApi = {
     apiClient.get<Company[]>(ENDPOINTS.PORTAL.COMPANIES),
 
   getDocuments: () =>
-    apiClient.get<Document[]>(ENDPOINTS.PORTAL.DOCUMENTS),
-
-  getNotifications: () =>
-    apiClient.get<Notification[]>(ENDPOINTS.PORTAL.NOTIFICATIONS),
-
-  markNotificationRead: (id: string) =>
-    apiClient.patch(ENDPOINTS.PORTAL.NOTIFICATIONS + `/${id}/read`, {}),
-
-  getMessages: () =>
-    apiClient.get<Message[]>(ENDPOINTS.PORTAL.MESSAGES),
-
-  sendMessage: (data: { subject: string; content: string }) =>
-    apiClient.post<Message>(ENDPOINTS.PORTAL.MESSAGES, data),
+    apiClient.get<PortalDocument[]>(ENDPOINTS.PORTAL.DOCUMENTS),
 
   getOpportunities: () =>
     apiClient.get<Opportunity[]>(ENDPOINTS.PORTAL.OPPORTUNITIES),
 
+  getInvestmentRequests: () => apiClient.get<InvestmentRequest[]>('/portal/investment-requests'),
+  createInvestmentRequest: (data: { opportunityId: string; amount: number }) =>
+    apiClient.post<InvestmentRequest>('/portal/investment-requests', data),
+
   getCapitalCalls: () =>
     apiClient.get<CapitalCall[]>(ENDPOINTS.PORTAL.CAPITAL_CALLS),
+  getPaymentConfiguration: () =>
+    apiClient.get<{ contactEmail: string; contactPhone: string; settlementCurrency: string; instructions: string; approvedAt: string } | null>('/portal/payment-configuration'),
 
   getTaxDocuments: () =>
-    apiClient.get<Document[]>(ENDPOINTS.PORTAL.TAX_DOCUMENTS),
+    apiClient.get<PortalDocument[]>(ENDPOINTS.PORTAL.TAX_DOCUMENTS),
 
   getCompliance: () =>
     apiClient.get<ComplianceData>(ENDPOINTS.PORTAL.COMPLIANCE),
 
-  getReports: () =>
-    apiClient.get<ReportItem[]>(ENDPOINTS.PORTAL.REPORTS),
-
-  getSettings: () =>
-    apiClient.get<SettingsData>(ENDPOINTS.PORTAL.SETTINGS),
-
-  updateSettings: (data: Partial<SettingsData>) =>
-    apiClient.patch<SettingsData>(ENDPOINTS.PORTAL.SETTINGS, data),
 };

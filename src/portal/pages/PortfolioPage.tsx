@@ -1,303 +1,159 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { 
-  Search, 
-  Filter, 
-  ArrowUpRight, 
-  ArrowDownRight, 
-  MoreHorizontal,
-  Download,
-  Grid3X3,
-  List,
-  Building2,
-} from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowDownRight, ArrowUpRight, Building2, Search, TrendingUp } from 'lucide-react';
+import type { PortfolioHolding } from '@/lib/api/types';
 import { useData } from '../contexts/DataContext';
+import { Card, Spinner, StatCard } from '../components/admin/ui';
+import { formatDate, formatMoney } from '../components/admin/format';
 
-const formatCurrency = (value: number) => {
-  if (value >= 1000000) {
-    return `$${(value / 1000000).toFixed(1)}M`;
-  }
-  if (value >= 1000) {
-    return `$${(value / 1000).toFixed(0)}K`;
-  }
-  return `$${value}`;
-};
+type StatusFilter = 'ACTIVE' | 'EXITED' | 'ALL';
 
-const sectors = ['All', 'Finance', 'Infrastructure', 'Energy', 'Technology', 'Healthcare', 'Agriculture', 'Hospitality', 'Real Estate'];
-const statuses = ['All', 'Active', 'Pending', 'Exited'];
+const cost = (h: PortfolioHolding) => h.shares * h.purchasePrice;
 
 export default function PortfolioPage() {
-  const navigate = useNavigate();
   const { portfolio, isLoading } = useData();
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedSector, setSelectedSector] = useState('All');
-  const [selectedStatus, setSelectedStatus] = useState('All');
-  const [showFilters, setShowFilters] = useState(false);
+  const [query, setQuery] = useState('');
+  const [sector, setSector] = useState('All');
+  const [status, setStatus] = useState<StatusFilter>('ACTIVE');
 
-  const holdings = portfolio || [];
+  const sectors = useMemo(() => ['All', ...Array.from(new Set(portfolio.map(h => h.company.sector).filter(Boolean))).sort()], [portfolio]);
 
-  const filteredHoldings = holdings.filter((holding: any) => {
-    const company = holding?.company || {};
-    const matchesSearch = (company.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         (company.sector || '').toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesSector = selectedSector === 'All' || company.sector === selectedSector;
-    const matchesStatus = selectedStatus === 'All' || holding.status === selectedStatus;
-    return matchesSearch && matchesSector && matchesStatus;
-  });
+  if (isLoading.portfolio && portfolio.length === 0) return <Spinner />;
 
-  const totalValue = filteredHoldings.reduce((sum: number, h: any) => sum + (h.value || 0), 0);
-  const totalInvested = filteredHoldings.reduce((sum: number, h: any) => sum + ((h.shares || 0) * (h.purchasePrice || 0)), 0);
-  const totalReturn = totalValue - totalInvested;
+  const active = portfolio.filter(h => h.status === 'ACTIVE');
+  const totalValue = active.reduce((sum, h) => sum + h.value, 0);
+  const totalCost = active.reduce((sum, h) => sum + cost(h), 0);
+  const change = totalValue - totalCost;
 
-  const handleDownload = () => {
-    const blob = new Blob(['Portfolio Report'], { type: 'text/plain' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'Portfolio_Report.txt';
-    a.click();
-    URL.revokeObjectURL(a.href);
-  };
+  const allocation = Object.entries(
+    active.reduce<Record<string, number>>((acc, h) => {
+      const key = h.company.sector || 'Other';
+      acc[key] = (acc[key] ?? 0) + h.value;
+      return acc;
+    }, {}),
+  ).sort((a, b) => b[1] - a[1]);
 
-  if (isLoading.portfolio) {
-    return (
-      <div className="flex items-center justify-center h-96">
-        <div className="w-8 h-8 border-2 border-[#8FB8A3]/30 border-t-[#8FB8A3] rounded-full animate-spin" />
-      </div>
-    );
-  }
+  const needle = query.trim().toLowerCase();
+  const rows = portfolio.filter(h =>
+    (status === 'ALL' || h.status === status)
+    && (sector === 'All' || h.company.sector === sector)
+    && (!needle || h.company.name.toLowerCase().includes(needle) || (h.company.sector || '').toLowerCase().includes(needle)),
+  );
 
   return (
     <div className="space-y-6 animate-fadeIn">
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-white mb-1">Portfolio</h1>
-          <p className="text-white/50">Manage and track your investments</p>
+          <h1 className="text-2xl font-semibold text-white">Portfolio</h1>
+          <p className="text-white/50 mt-1">Every holding TerraVest has recorded for you, at the latest recorded price.</p>
         </div>
-        <div className="flex items-center gap-3">
-          <button onClick={handleDownload} className="flex items-center gap-2 px-4 py-2 bg-[#141414] border border-[#2A2A2A] rounded-lg text-white/70 hover:text-white hover:border-[#8FB8A3] transition-colors">
-            <Download className="w-4 h-4" />
-            <span className="hidden sm:inline text-sm">Download Report</span>
-          </button>
-          <button 
-            onClick={() => navigate('/portal/opportunities')}
-            className="flex items-center gap-2 px-4 py-2 bg-[#8FB8A3] text-[#0A0A0A] rounded-lg font-medium hover:bg-[#7BA391] transition-colors"
-          >
-            <ArrowUpRight className="w-4 h-4" />
-            <span className="text-sm">New Investment</span>
-          </button>
-        </div>
+        <Link to="/portal/opportunities" className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#8FB8A3] text-[#0A0A0A] font-medium hover:bg-[#7BA391] transition-colors self-start">
+          <TrendingUp className="w-4 h-4" /> Browse opportunities
+        </Link>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-5">
-          <p className="text-white/50 text-sm mb-1">Total Value</p>
-          <p className="text-xl font-semibold text-white">{formatCurrency(totalValue)}</p>
-        </div>
-        <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-5">
-          <p className="text-white/50 text-sm mb-1">Total Invested</p>
-          <p className="text-xl font-semibold text-white">{formatCurrency(totalInvested)}</p>
-        </div>
-        <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-5">
-          <p className="text-white/50 text-sm mb-1">Total Return</p>
-          <p className={`text-xl font-semibold ${totalReturn >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-            {totalReturn >= 0 ? '+' : ''}{formatCurrency(totalReturn)}
-          </p>
-        </div>
-        <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-5">
-          <p className="text-white/50 text-sm mb-1">Companies</p>
-          <p className="text-xl font-semibold text-white">{filteredHoldings.length}</p>
-        </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <StatCard label="Recorded value" value={formatMoney(totalValue)} accent />
+        <StatCard label="Purchase cost" value={formatMoney(totalCost)} />
+        <StatCard
+          label="Unrealized change"
+          value={<span className={change > 0 ? 'text-[#8FB8A3]' : change < 0 ? 'text-red-400' : ''}>{change > 0 ? '+' : ''}{formatMoney(change)}</span>}
+          hint={totalCost > 0 ? `${change >= 0 ? '+' : ''}${((change / totalCost) * 100).toFixed(1)}% on cost` : undefined}
+        />
+        <StatCard label="Companies" value={new Set(active.map(h => h.company.id)).size} hint={`${active.length} active ${active.length === 1 ? 'holding' : 'holdings'}`} />
       </div>
 
-      <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-4">
-        <div className="flex flex-col lg:flex-row gap-4">
-          <div className="flex-1 relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search companies..."
-              className="w-full bg-[#1A1A1A] border border-[#2A2A2A] rounded-lg pl-12 pr-4 py-2.5 text-white placeholder-white/30 focus:border-[#8FB8A3] transition-colors"
-            />
-          </div>
-
-          <button
-            onClick={() => setShowFilters(!showFilters)}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-lg border transition-colors ${
-              showFilters 
-                ? 'bg-[#8FB8A3]/10 border-[#8FB8A3] text-[#8FB8A3]' 
-                : 'bg-[#1A1A1A] border-[#2A2A2A] text-white/70 hover:text-white'
-            }`}
-          >
-            <Filter className="w-4 h-4" />
-            <span className="text-sm">Filters</span>
-          </button>
-
-          <div className="flex bg-[#1A1A1A] rounded-lg p-1 border border-[#2A2A2A]">
-            <button
-              onClick={() => setViewMode('grid')}
-              className={`p-2 rounded-md transition-colors ${viewMode === 'grid' ? 'bg-[#2A2A2A] text-white' : 'text-white/40 hover:text-white'}`}
-            >
-              <Grid3X3 className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => setViewMode('list')}
-              className={`p-2 rounded-md transition-colors ${viewMode === 'list' ? 'bg-[#2A2A2A] text-white' : 'text-white/40 hover:text-white'}`}
-            >
-              <List className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        {showFilters && (
-          <div className="mt-4 pt-4 border-t border-[#2A2A2A] grid sm:grid-cols-2 gap-4 animate-slideUp">
-            <div>
-              <label className="block text-sm text-white/50 mb-2">Sector</label>
-              <select
-                value={selectedSector}
-                onChange={(e) => setSelectedSector(e.target.value)}
-                className="w-full bg-[#1A1A1A] border border-[#2A2A2A] rounded-lg px-4 py-2.5 text-white focus:border-[#8FB8A3] transition-colors"
-              >
-                {sectors.map(sector => (
-                  <option key={sector} value={sector}>{sector}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm text-white/50 mb-2">Status</label>
-              <select
-                value={selectedStatus}
-                onChange={(e) => setSelectedStatus(e.target.value)}
-                className="w-full bg-[#1A1A1A] border border-[#2A2A2A] rounded-lg px-4 py-2.5 text-white focus:border-[#8FB8A3] transition-colors"
-              >
-                {statuses.map(status => (
-                  <option key={status} value={status}>{status}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-        )}
-      </div>
-
-      <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-6">
-        <h3 className="text-lg font-medium text-white mb-4">Sector Allocation</h3>
-        <div className="h-40 bg-[#1A1A1A] rounded-md"></div>
-      </div>
-
-      <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-6">
-        <h3 className="text-lg font-medium text-white mb-4">Performance</h3>
-        <div className="h-40 bg-[#1A1A1A] rounded-md"></div>
-      </div>
-
-      <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-6">
-        <h3 className="text-lg font-medium text-white mb-4">Recent Transactions</h3>
-        <p className="text-white/50">No recent transactions</p>
-      </div>
-
-      {viewMode === 'grid' ? (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {filteredHoldings.map((holding: any) => {
-            const company = holding?.company || {};
-            return (
-              <div 
-                key={holding.id} 
-                className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-5 card-hover cursor-pointer"
-                onClick={() => navigate(`/portal/portfolio/${company.id}`)}
-              >
-                <div className="flex items-start justify-between mb-4">
-                  <div className="w-12 h-12 bg-[#8FB8A3]/10 rounded-xl flex items-center justify-center">
-                    <Building2 className="w-6 h-6 text-[#8FB8A3]" />
-                  </div>
-                  <div className={`flex items-center gap-1 text-sm ${(holding.change || 0) >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-                    {(holding.change || 0) >= 0 ? <ArrowUpRight className="w-4 h-4" /> : <ArrowDownRight className="w-4 h-4" />}
-                    <span>{(holding.change || 0) >= 0 ? '+' : ''}{(holding.changePercent || 0).toFixed(1)}%</span>
-                  </div>
-                </div>
-
-                <h3 className="text-lg font-medium text-white mb-1">{company.name || 'Unknown'}</h3>
-                <p className="text-sm text-white/50 mb-4">{company.sector || 'Unknown'}</p>
-
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-white/40">Value</span>
-                    <span className="text-sm font-medium text-white">{formatCurrency(holding.value || 0)}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-white/40">Shares</span>
-                    <span className="text-sm font-medium text-white">{holding.shares || 0}</span>
-                  </div>
-                </div>
-
-                <div className="mt-4 pt-4 border-t border-[#2A2A2A]">
-                  <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${
-                    holding.status === 'ACTIVE' ? 'bg-green-500/10 text-green-400' :
-                    holding.status === 'PENDING' ? 'bg-yellow-500/10 text-yellow-400' :
-                    'bg-gray-500/10 text-gray-400'
-                  }`}>
-                    {holding.status || 'Unknown'}
-                  </span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+      {portfolio.length === 0 ? (
+        <Card className="p-10 text-center">
+          <Building2 className="w-10 h-10 text-white/20 mx-auto mb-3" />
+          <h2 className="text-lg text-white">No holdings yet</h2>
+          <p className="text-white/50 mt-1 max-w-md mx-auto">When you request an opportunity and the team confirms your funds, the holding is recorded here.</p>
+        </Card>
       ) : (
-        <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl overflow-hidden">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-[#2A2A2A]">
-                <th className="text-left py-4 px-6 text-sm font-medium text-white/50">Company</th>
-                <th className="text-left py-4 px-6 text-sm font-medium text-white/50">Shares</th>
-                <th className="text-right py-4 px-6 text-sm font-medium text-white/50">Value</th>
-                <th className="text-right py-4 px-6 text-sm font-medium text-white/50">Change</th>
-                <th className="py-4 px-6"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredHoldings.map((holding: any) => {
-                const company = holding?.company || {};
-                return (
-                  <tr 
-                    key={holding.id} 
-                    className="border-b border-[#2A2A2A] table-row-hover cursor-pointer"
-                    onClick={() => navigate(`/portal/portfolio/${company.id}`)}
-                  >
-                    <td className="py-4 px-6">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 bg-[#8FB8A3]/10 rounded-lg flex items-center justify-center">
-                          <Building2 className="w-5 h-5 text-[#8FB8A3]" />
-                        </div>
-                        <span className="font-medium text-white">{company.name || 'Unknown'}</span>
-                      </div>
-                    </td>
-                    <td className="py-4 px-6 text-white">{holding.shares || 0}</td>
-                    <td className="py-4 px-6 text-right font-medium text-white">{formatCurrency(holding.value || 0)}</td>
-                    <td className={`py-4 px-6 text-right ${(holding.change || 0) >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-                      {(holding.change || 0) >= 0 ? '+' : ''}{(holding.changePercent || 0).toFixed(1)}%
-                    </td>
-                    <td className="py-4 px-6">
-                      <button className="p-2 text-white/30 hover:text-white hover:bg-[#2A2A2A] rounded-lg transition-colors">
-                        <MoreHorizontal className="w-5 h-5" />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+        <>
+          {allocation.length > 0 && (
+            <Card className="p-5">
+              <h2 className="text-lg font-medium text-white mb-4">Allocation by sector</h2>
+              <ul className="space-y-3">
+                {allocation.map(([name, value]) => {
+                  const pct = totalValue > 0 ? (value / totalValue) * 100 : 0;
+                  return (
+                    <li key={name}>
+                      <div className="flex justify-between text-sm mb-1"><span className="text-white/80">{name}</span><span className="text-white/60">{formatMoney(value)} · {pct.toFixed(1)}%</span></div>
+                      <div className="h-2 rounded-full bg-[#1A1A1A] overflow-hidden" role="presentation"><div className="h-full bg-[#8FB8A3] rounded-full" style={{ width: `${pct}%` }} /></div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Card>
+          )}
 
-      {filteredHoldings.length === 0 && (
-        <div className="text-center py-16">
-          <div className="w-16 h-16 bg-[#1A1A1A] rounded-full flex items-center justify-center mx-auto mb-4">
-            <Search className="w-8 h-8 text-white/30" />
-          </div>
-          <h3 className="text-lg font-medium text-white mb-2">No companies found</h3>
-          <p className="text-white/50">Try adjusting your search or filters</p>
-        </div>
+          <Card className="p-4 flex flex-col md:flex-row gap-3">
+            <div className="flex-1 relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30" />
+              <input
+                type="search"
+                value={query}
+                onChange={e => setQuery(e.target.value)}
+                placeholder="Search companies"
+                aria-label="Search companies"
+                className="w-full bg-[#1A1A1A] border border-[#2A2A2A] rounded-lg pl-9 pr-3 py-2 text-white placeholder-white/30 focus:border-[#8FB8A3] focus:outline-none"
+              />
+            </div>
+            <select value={sector} onChange={e => setSector(e.target.value)} aria-label="Sector" className="bg-[#1A1A1A] border border-[#2A2A2A] rounded-lg px-3 py-2 text-white focus:border-[#8FB8A3] focus:outline-none">
+              {sectors.map(s => <option key={s} value={s}>{s === 'All' ? 'All sectors' : s}</option>)}
+            </select>
+            <div className="flex bg-[#1A1A1A] border border-[#2A2A2A] rounded-lg p-1" role="group" aria-label="Holding status">
+              {(['ACTIVE', 'EXITED', 'ALL'] as const).map(s => (
+                <button key={s} onClick={() => setStatus(s)} aria-pressed={status === s}
+                  className={`px-3 py-1.5 rounded-md text-sm transition-colors ${status === s ? 'bg-[#2A2A2A] text-white' : 'text-white/50 hover:text-white'}`}>
+                  {s === 'ACTIVE' ? 'Held' : s === 'EXITED' ? 'Exited' : 'All'}
+                </button>
+              ))}
+            </div>
+          </Card>
+
+          <Card className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-[#2A2A2A] text-white/50 text-left">
+                  <th className="py-3 px-5 font-normal">Company</th>
+                  <th className="py-3 px-5 font-normal">Acquired</th>
+                  <th className="py-3 px-5 font-normal text-right">Units</th>
+                  <th className="py-3 px-5 font-normal text-right">Cost</th>
+                  <th className="py-3 px-5 font-normal text-right">Value</th>
+                  <th className="py-3 px-5 font-normal text-right">Change</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(h => {
+                  const up = h.change >= 0;
+                  return (
+                    <tr key={h.id} className="border-b border-[#2A2A2A] last:border-0 hover:bg-white/[0.02]">
+                      <td className="py-3 px-5">
+                        <Link to={`/portal/portfolio/${h.company.id}`} className="flex items-center gap-3 group">
+                          <span className="w-9 h-9 bg-[#8FB8A3]/10 rounded-lg flex items-center justify-center shrink-0"><Building2 className="w-4 h-4 text-[#8FB8A3]" /></span>
+                          <span>
+                            <span className="text-white group-hover:text-[#8FB8A3] transition-colors">{h.company.name}</span>
+                            <span className="block text-xs text-white/40">{h.company.sector}{h.status === 'EXITED' ? ` · exited ${h.exitedAt ? formatDate(h.exitedAt) : ''}` : ''}</span>
+                          </span>
+                        </Link>
+                      </td>
+                      <td className="py-3 px-5 text-white/70">{formatDate(h.createdAt)}</td>
+                      <td className="py-3 px-5 text-right text-white/80">{h.shares.toLocaleString('en-US', { maximumFractionDigits: 4 })}</td>
+                      <td className="py-3 px-5 text-right text-white/80">{formatMoney(cost(h))}</td>
+                      <td className="py-3 px-5 text-right text-white">{formatMoney(h.value)}</td>
+                      <td className={`py-3 px-5 text-right ${up ? 'text-[#8FB8A3]' : 'text-red-400'}`}>
+                        <span className="inline-flex items-center gap-1">{up ? <ArrowUpRight className="w-3.5 h-3.5" /> : <ArrowDownRight className="w-3.5 h-3.5" />}{up ? '+' : ''}{h.changePercent.toFixed(1)}%</span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {rows.length === 0 && <p className="text-center text-white/50 py-10">No holdings match these filters.</p>}
+          </Card>
+        </>
       )}
     </div>
   );

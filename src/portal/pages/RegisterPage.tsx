@@ -1,7 +1,10 @@
 import { useState } from 'react';
+import AuthShell from '../components/AuthShell';
+import { ResendVerification } from './VerifyEmailPage';
 import { useAuth } from '../contexts/AuthContext';
-import { Eye, EyeOff, Lock, Mail, ArrowRight, Building2, User, Phone, Briefcase } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail, ArrowRight, User, Phone, Briefcase } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import BrandLogo from '@/components/BrandLogo';
 
 export default function RegisterPage() {
   const [name, setName] = useState('');
@@ -13,7 +16,8 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState('');
-  const { register, isLoading } = useAuth();
+  const [submitted, setSubmitted] = useState(false);
+  const { register, isSubmitting } = useAuth();
 
   const validateForm = () => {
     if (!name.trim()) return 'Please enter your full name';
@@ -46,8 +50,27 @@ export default function RegisterPage() {
 
     if (!result.success) {
       setError(result.error || 'Registration failed');
+    } else {
+      setSubmitted(true);
     }
   };
+
+  if (submitted) {
+    return (
+      <AuthShell
+        title="Check your email"
+        description={<>We sent a confirmation link to <span className="text-white">{email.trim()}</span>. Open it to confirm your address.</>}
+      >
+        <ol className="text-sm text-white/60 space-y-3 mb-8">
+          <li className="flex gap-3"><span className="w-6 h-6 shrink-0 rounded-full bg-[#8FB8A3] text-[#0A0A0A] text-xs font-semibold flex items-center justify-center">1</span>Confirm your email with the link we sent.</li>
+          <li className="flex gap-3"><span className="w-6 h-6 shrink-0 rounded-full bg-[#2A2A2A] text-white/70 text-xs font-semibold flex items-center justify-center">2</span>Our team reviews your eligibility.</li>
+          <li className="flex gap-3"><span className="w-6 h-6 shrink-0 rounded-full bg-[#2A2A2A] text-white/70 text-xs font-semibold flex items-center justify-center">3</span>We email you when your account is approved, and you can sign in.</li>
+        </ol>
+        <p className="text-sm text-white/40 mb-3">Nothing after a few minutes? Check spam, or send a new link.</p>
+        <ResendVerification initialEmail={email.trim()} />
+      </AuthShell>
+    );
+  }
 
   return (
     <div className="min-h-screen flex">
@@ -68,10 +91,7 @@ export default function RegisterPage() {
         <div className="relative z-10 flex flex-col justify-between p-16">
           <div>
             <div className="flex items-center gap-3 mb-8">
-              <div className="w-10 h-10 bg-[#8FB8A3] flex items-center justify-center">
-                <Building2 className="w-5 h-5 text-[#0A0A0A]" />
-              </div>
-              <span className="text-xl font-semibold text-white tracking-tight">TerraVest</span>
+              <BrandLogo tone="light" />
             </div>
           </div>
 
@@ -81,22 +101,11 @@ export default function RegisterPage() {
               <span className="text-[#8FB8A3]">Investment Journey</span>
             </h1>
             <p className="text-lg text-white/60 max-w-md leading-relaxed">
-              Join our community of investors and gain access to exclusive
-              opportunities across high-growth sectors.
+              Create an account to request access to the investor portal. Our team reviews each registration before enabling access.
             </p>
           </div>
 
-          <div className="flex items-center gap-8">
-            <div>
-              <div className="text-3xl font-semibold text-white mb-1">$247.5M</div>
-              <div className="text-sm text-white/40">Assets Under Management</div>
-            </div>
-            <div className="w-px h-12 bg-white/10" />
-            <div>
-              <div className="text-3xl font-semibold text-white mb-1">9+</div>
-              <div className="text-sm text-white/40">Portfolio Companies</div>
-            </div>
-          </div>
+          <p className="text-sm text-white/40">Access is subject to manual eligibility review.</p>
         </div>
       </div>
 
@@ -104,10 +113,7 @@ export default function RegisterPage() {
       <div className="flex-1 flex items-center justify-center p-8 bg-[#0A0A0A] overflow-y-auto">
         <div className="w-full max-w-md py-8">
           <div className="lg:hidden flex items-center gap-3 mb-12">
-            <div className="w-10 h-10 bg-[#8FB8A3] flex items-center justify-center">
-              <Building2 className="w-5 h-5 text-[#0A0A0A]" />
-            </div>
-            <span className="text-xl font-semibold text-white">TerraVest</span>
+            <BrandLogo tone="light" />
           </div>
 
           <div className="mb-8">
@@ -230,10 +236,10 @@ export default function RegisterPage() {
             
             <button
               type="submit"
-              disabled={isLoading}
+              disabled={isSubmitting}
               className="w-full bg-[#8FB8A3] text-[#0A0A0A] font-medium py-3.5 rounded-lg flex items-center justify-center gap-2 hover:bg-[#7BA391] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
-              {isLoading ? (
+              {isSubmitting ? (
                 <div className="w-5 h-5 border-2 border-[#0A0A0A]/30 border-t-[#0A0A0A] rounded-full animate-spin" />
               ) : (
                 <>
@@ -248,7 +254,7 @@ export default function RegisterPage() {
           <div className="mt-8 text-center">
             <p className="text-sm text-white/40">
               Already have an account?{' '}
-              <Link to="/login" className="text-[#8FB8A3] hover:underline">
+              <Link to="/portal/login" className="text-[#8FB8A3] hover:underline">
                 Sign in
               </Link>
             </p>

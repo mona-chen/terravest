@@ -3,7 +3,7 @@ import type { RequestHandler } from 'express';
 
 const isProduction = process.env.NODE_ENV === 'production';
 const allowedOrigins = [
-  'http://localhost:5173',
+  ...(!isProduction ? ['http://localhost:5173'] : []),
   ...(process.env.ALLOWED_ORIGINS?.split(',') || []),
 ];
 

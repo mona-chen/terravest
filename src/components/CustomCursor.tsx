@@ -5,13 +5,11 @@ export default function CustomCursor() {
   const cursorRef = useRef<HTMLDivElement>(null);
   const cursorDotRef = useRef<HTMLDivElement>(null);
   const [isHovering, setIsHovering] = useState(false);
-  const [isTouchDevice, setIsTouchDevice] = useState(false);
+  // Touch screens have no pointer to follow.
+  const [isTouchDevice] = useState(() => window.matchMedia('(pointer: coarse)').matches);
 
   useEffect(() => {
-    // Detect touch device
-    const checkTouch = window.matchMedia('(pointer: coarse)').matches;
-    setIsTouchDevice(checkTouch);
-    if (checkTouch) return;
+    if (isTouchDevice) return;
 
     const cursor = cursorRef.current;
     const cursorDot = cursorDotRef.current;
@@ -80,7 +78,7 @@ export default function CustomCursor() {
         el.removeEventListener('mouseleave', handleMouseLeave);
       });
     };
-  }, []);
+  }, [isTouchDevice]);
 
   if (isTouchDevice) return null;
 

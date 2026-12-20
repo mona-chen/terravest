@@ -1,5 +1,7 @@
+import { documentsApi } from '@/lib/api/documents.api';
 import { useState } from 'react';
 import { useData } from '../contexts/DataContext';
+import { useAuth } from '../contexts/AuthContext';
 import {
   Search,
   Filter,
@@ -35,20 +37,39 @@ const getFileIcon = (type: string) => {
 
 export default function DocumentsPage() {
   const { documents } = useData();
+  const { user } = useAuth();
+  const starKey = `terravest:starred-documents:${user?.id ?? 'anon'}`;
+  const [downloadError, setDownloadError] = useState('');
+  const download = async (doc: { id: string; name: string }) => {
+    setDownloadError('');
+    try {
+      await documentsApi.investorDownload(doc);
+    } catch {
+      setDownloadError('The download failed. Try again, or message the team if it keeps happening.');
+    }
+  };
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('list');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [showFilters, setShowFilters] = useState(false);
   const [selectedDocuments, setSelectedDocuments] = useState<string[]>([]);
   const [selectedDoc, setSelectedDoc] = useState<string | null>(null);
-  const [starred, setStarred] = useState<string[]>([]);
+  // Stars are a personal shortcut, kept in this browser only.
+  const [starred, setStarred] = useState<string[]>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(starKey) ?? '[]');
+      return Array.isArray(saved) ? saved.filter((x): x is string => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
 
   // Simple detail modal handler
   const closeDetails = () => setSelectedDoc(null);
 
   // Derived data from API
   const docs = documents || [];
-  const filteredDocuments = docs.filter((doc: any) => {
+  const filteredDocuments = docs.filter((doc) => {
     const matchesSearch = (doc?.name || '').toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCategory = selectedCategory === 'All' || (doc?.category || '') === selectedCategory;
     return matchesSearch && matchesCategory;
@@ -62,17 +83,21 @@ export default function DocumentsPage() {
     if (selectedDocuments.length === filteredDocuments.length) {
       setSelectedDocuments([]);
     } else {
-      setSelectedDocuments(filteredDocuments.map((d: any) => d.id));
+      setSelectedDocuments(filteredDocuments.map((d) => d.id));
     }
   };
 
   const isStarred = (id: string) => starred.includes(id);
   const toggleStar = (id: string) => {
-    setStarred(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
+    setStarred(prev => {
+      const next = prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id];
+      try { localStorage.setItem(starKey, JSON.stringify(next)); } catch { /* storage full or blocked: stars stay for this visit */ }
+      return next;
+    });
   };
 
   // Detail overlay when a document row is clicked
-  const detailDoc = selectedDoc ? docs.find((d: any) => d.id === selectedDoc) : null;
+  const detailDoc = selectedDoc ? docs.find((d) => d.id === selectedDoc) : null;
 
   // Render modal if a doc is selected
   if (detailDoc) {
@@ -88,8 +113,8 @@ export default function DocumentsPage() {
             <p><strong>Category:</strong> {detailDoc.category}</p>
             <p><strong>Type:</strong> {detailDoc.type}</p>
             <p><strong>Created At:</strong> {detailDoc.createdAt ? new Date(detailDoc.createdAt).toLocaleString() : ''}</p>
-            {detailDoc.url && (
-              <p><a href={detailDoc.url} target="_blank" rel="noreferrer" className="text-[#8FB8A3]">Open document</a></p>
+            {(detailDoc.hasFile || detailDoc.url) && (
+              <p><button onClick={() => download(detailDoc)} className="text-[#8FB8A3] hover:underline">Download document</button></p>
             )}
           </div>
         </div>
@@ -99,6 +124,7 @@ export default function DocumentsPage() {
 
   return (
     <div className="space-y-6 animate-fadeIn">
+      {downloadError && <p role="alert" className="p-3 rounded-lg border border-red-500/30 bg-red-500/10 text-sm text-red-300">{downloadError}</p>}
       {/* Page header */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
@@ -107,14 +133,24 @@ export default function DocumentsPage() {
         </div>
         <div className="flex items-center gap-3">
           {selectedDocuments.length > 0 && (
-            <div className="flex items-center gap-2 px-4 py-2 bg-[#8FB8A3]/10 border border-[#8FB8A3]/30 rounded-lg">
-              <span className="text-sm text-[#8FB8A3]">{selectedDocuments.length} selected</span>
-            </div>
+            <>
+              <div className="flex items-center gap-2 px-4 py-2 bg-[#8FB8A3]/10 border border-[#8FB8A3]/30 rounded-lg">
+                <span className="text-sm text-[#8FB8A3]">{selectedDocuments.length} selected</span>
+              </div>
+              <button
+                onClick={async () => {
+                  for (const id of selectedDocuments) {
+                    const doc = documents.find(d => d.id === id);
+                    if (doc) await download(doc);
+                  }
+                }}
+                className="flex items-center gap-2 px-4 py-2 bg-[#8FB8A3] text-[#0A0A0A] rounded-lg font-medium hover:bg-[#7BA391] transition-colors"
+              >
+                <Download className="w-4 h-4" />
+                <span className="text-sm">Download selected</span>
+              </button>
+            </>
           )}
-          <button className="flex items-center gap-2 px-4 py-2 bg-[#8FB8A3] text-[#0A0A0A] rounded-lg font-medium hover:bg-[#7BA391] transition-colors">
-            <Download className="w-4 h-4" />
-            <span className="text-sm">Download All</span>
-          </button>
         </div>
       </div>
 
@@ -139,7 +175,7 @@ export default function DocumentsPage() {
         <div>
           <h2 className="text-lg font-medium text-white mb-3">Starred</h2>
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {docs.filter((d: any) => isStarred(d.id)).slice(0, 4).map((doc: any) => (
+            {docs.filter((d) => isStarred(d.id)).slice(0, 4).map((doc) => (
               <div key={`starred-${doc.id}`} className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-4 card-hover cursor-pointer" onClick={() => setSelectedDoc(doc.id)}>
                 <div className="flex items-start gap-3">
                   {getFileIcon(doc.type)}
@@ -157,7 +193,7 @@ export default function DocumentsPage() {
       <div>
         <h2 className="text-lg font-medium text-white mb-3">Recent</h2>
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {docs.slice(0, 4).map((doc: any) => (
+          {docs.slice(0, 4).map((doc) => (
             <div key={`recent-${doc.id}`} className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-4 card-hover cursor-pointer" onClick={() => setSelectedDoc(doc.id)}>
               <div className="flex items-start gap-3">
                 {getFileIcon(doc.type)}
@@ -245,7 +281,7 @@ export default function DocumentsPage() {
       {/* Documents (grid or list) */}
       {viewMode === 'grid' ? (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {filteredDocuments.map((doc: any) => (
+          {filteredDocuments.map((doc) => (
             <div
               key={doc.id}
               className={`bg-[#141414] border rounded-xl p-5 card-hover group cursor-pointer ${selectedDocuments.includes(doc.id) ? 'border-[#8FB8A3] bg-[#8FB8A3]/5' : 'border-[#2A2A2A]'}`}
@@ -273,7 +309,7 @@ export default function DocumentsPage() {
                 </span>
               </div>
               <div className="mt-3 w-full flex justify-between">
-                <button className="text-xs text-white/70" title="Download" onClick={(e)=>{e.stopPropagation(); window.open(doc.url, '_blank');}}>
+                <button className="text-xs text-white/70" title="Download" onClick={(e)=>{e.stopPropagation(); download(doc);}}>
                   Download
                 </button>
                 <button className="text-xs text-white/70" title="Star" onClick={(e)=>{e.stopPropagation(); toggleStar(doc.id);}}>
@@ -304,7 +340,7 @@ export default function DocumentsPage() {
               </tr>
             </thead>
             <tbody>
-              {filteredDocuments.map((doc: any) => (
+              {filteredDocuments.map((doc) => (
                 <tr key={doc.id} className={`border-b border-[#2A2A2A] cursor-pointer ${selectedDocuments.includes(doc.id) ? 'bg-[#8FB8A3]/5' : ''}`} onClick={()=>setSelectedDoc(doc.id)}>
                   <td className="py-4 px-6">
                     <input type="checkbox" checked={selectedDocuments.includes(doc.id)} onChange={()=>toggleSelection(doc.id)} className="w-4 h-4 rounded border-[#2A2A2A] bg-[#1A1A1A] text-[#8FB8A3]"/>
@@ -325,7 +361,7 @@ export default function DocumentsPage() {
                       <button className="p-2 text-white/30 hover:text-[#8FB8A3] hover:bg-[#8FB8A3]/10 rounded-lg transition-colors" title="Star" onClick={(e)=>{e.stopPropagation(); toggleStar(doc.id);}}>
                         <Star className={`w-4 h-4 ${isStarred(doc.id) ? 'text-yellow-400' : 'text-white/70'}`} />
                       </button>
-                      <button className="p-2 text-white/30 hover:text-white hover:bg-[#2A2A2A] rounded-lg transition-colors" title="Download" onClick={(e)=>{e.stopPropagation(); window.open(doc.url, '_blank');}}>
+                      <button className="p-2 text-white/30 hover:text-white hover:bg-[#2A2A2A] rounded-lg transition-colors" title="Download" onClick={(e)=>{e.stopPropagation(); download(doc);}}>
                         <Download className="w-4 h-4" />
                       </button>
                     </div>

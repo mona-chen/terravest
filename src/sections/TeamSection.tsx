@@ -2,6 +2,7 @@ import { useRef, useEffect, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Linkedin, Twitter, Mail } from 'lucide-react';
+import { initialsAvatar } from '@/lib/initialsAvatar';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -21,7 +22,7 @@ const teamMembers = [
     name: "Achuo Anang Stanislaus",
     role: "Director, Project Finance Architecture & Design",
     bio: "Civil engineer and infrastructure specialist with a Master of Engineering from ENSTP Yaoundé. World Bank Transport Consultant contributing to the African Transport Policy Program (SSATP) across Côte d'Ivoire and beyond.",
-    avatar: "https://ui-avatars.com/api/?name=Achuo+Anang+Stanislaus&background=7BA391&color=fff&size=256",
+    avatar: initialsAvatar("Achuo Anang Stanislaus", "#7BA391"),
     linkedin: "#",
     twitter: "#",
     email: "projects@terravest.cm",
@@ -31,7 +32,7 @@ const teamMembers = [
     name: "Itoe Martin Ndobe",
     role: "Risk, Compliance & Validation Expert",
     bio: "Business law and regulatory compliance specialist with expertise in transaction structuring, land governance, customs facilitation, and tax compliance. Ensures all engagements meet the highest standards of legal integrity and risk mitigation.",
-    avatar: "https://ui-avatars.com/api/?name=Itoe+Martin+Ndobe&background=6B9A82&color=fff&size=256",
+    avatar: initialsAvatar("Itoe Martin Ndobe", "#6B9A82"),
     linkedin: "#",
     twitter: "#",
     email: "compliance@terravest.cm",
@@ -51,7 +52,7 @@ const teamMembers = [
     name: "Kelly Hopkins Afukeze",
     role: "Business Analyst – Junior Expert",
     bio: "Next-generation talent at the intersection of finance, technology, and policy. Certifications from Harvard (AI, Leadership), Yale (Negotiation, Psychology), and MIT (Cybersecurity). Supports analytical and innovation-driven advisory engagements.",
-    avatar: "https://ui-avatars.com/api/?name=Kelly+Hopkins+Afukeze&background=4A8564&color=fff&size=256",
+    avatar: initialsAvatar("Kelly Hopkins Afukeze", "#4A8564"),
     linkedin: "#",
     twitter: "#",
     email: "analytics@terravest.cm",

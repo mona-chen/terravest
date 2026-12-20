@@ -1,8 +1,10 @@
 import { Request, Response, NextFunction } from 'express';
-import { requireAuth, requireRole, requireAdmin, requireInvestor } from '../../../src/middleware/auth';
+import { requireAuth, requireRole } from '../../../src/middleware/auth';
 import { verifyAccessToken } from '../../../src/utils/jwt';
+import { mockFindUnique } from '../../../__mocks__/@prisma/client';
 
 jest.mock('../../../src/utils/jwt');
+jest.mock('@prisma/client');
 
 describe('Auth Middleware', () => {
   let mockReq: Partial<Request>;
@@ -70,7 +72,7 @@ describe('Auth Middleware', () => {
   });
 
   describe('requireRole', () => {
-    it('should call next for allowed role', () => {
+    it('should call next for allowed role', async () => {
       mockReq.user = {
         userId: 'user-123',
         email: 'test@test.com',
@@ -79,12 +81,13 @@ describe('Auth Middleware', () => {
       };
 
       const middleware = requireRole('ADMIN');
-      middleware(mockReq as Request, mockRes as Response, nextFunction);
+      mockFindUnique.mockResolvedValue({ role: 'ADMIN', status: 'ACTIVE' });
+      await middleware(mockReq as Request, mockRes as Response, nextFunction);
 
       expect(nextFunction).toHaveBeenCalled();
     });
 
-    it('should return 403 for disallowed role', () => {
+    it('should return 403 for disallowed role', async () => {
       mockReq.user = {
         userId: 'user-123',
         email: 'test@test.com',
@@ -93,7 +96,8 @@ describe('Auth Middleware', () => {
       };
 
       const middleware = requireRole('ADMIN');
-      middleware(mockReq as Request, mockRes as Response, nextFunction);
+      mockFindUnique.mockResolvedValue({ role: 'INVESTOR', status: 'ACTIVE' });
+      await middleware(mockReq as Request, mockRes as Response, nextFunction);
 
       expect(mockRes.status).toHaveBeenCalledWith(403);
     });

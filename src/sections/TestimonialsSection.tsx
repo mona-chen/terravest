@@ -1,7 +1,8 @@
-import { useRef, useEffect, useState } from 'react';
+import { useRef, useEffect, useState, useCallback } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Quote, ChevronLeft, ChevronRight, Star } from 'lucide-react';
+import { initialsAvatar } from '@/lib/initialsAvatar';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -12,7 +13,7 @@ const testimonials = [
     author: "Dr. Emmanuel Nkono",
     role: "CEO, Africapital Finance",
     company: "Portfolio Company since 2019",
-    avatar: "https://ui-avatars.com/api/?name=Emmanuel+Nkono&background=8FB8A3&color=fff",
+    avatar: initialsAvatar("Emmanuel Nkono", "#8FB8A3"),
     rating: 5,
   },
   {
@@ -21,7 +22,7 @@ const testimonials = [
     author: "Jean-Pierre Moussa",
     role: "Private Investor",
     company: "Investor since 2021",
-    avatar: "https://ui-avatars.com/api/?name=Jean+Pierre+Moussa&background=7BA391&color=fff",
+    avatar: initialsAvatar("Jean Pierre Moussa", "#7BA391"),
     rating: 5,
   },
   {
@@ -30,7 +31,7 @@ const testimonials = [
     author: "Amara Diallo",
     role: "Founder, GreenPower Cameroon",
     company: "Portfolio Company since 2020",
-    avatar: "https://ui-avatars.com/api/?name=Amara+Diallo&background=6B9A82&color=fff",
+    avatar: initialsAvatar("Amara Diallo", "#6B9A82"),
     rating: 5,
   },
   {
@@ -39,7 +40,7 @@ const testimonials = [
     author: "Fatima Nkrumah",
     role: "Managing Director",
     company: "Douala Logistics Hub",
-    avatar: "https://ui-avatars.com/api/?name=Fatima+Nkrumah&background=5A8F73&color=fff",
+    avatar: initialsAvatar("Fatima Nkrumah", "#5A8F73"),
     rating: 5,
   },
 ];
@@ -74,29 +75,20 @@ export default function TestimonialsSection() {
     return () => ctx.revert();
   }, []);
 
-  // Auto-advance testimonials
+  const step = useCallback((delta: number) => {
+    if (isAnimating) return;
+    setIsAnimating(true);
+    setActiveIndex(prev => (prev + delta + testimonials.length) % testimonials.length);
+    setTimeout(() => setIsAnimating(false), 500);
+  }, [isAnimating]);
+  const goToNext = () => step(1);
+  const goToPrev = () => step(-1);
+
+  // Auto-advance; restarts after each manual change.
   useEffect(() => {
-    const interval = setInterval(() => {
-      if (!isAnimating) {
-        goToNext();
-      }
-    }, 6000);
+    const interval = setInterval(() => step(1), 6000);
     return () => clearInterval(interval);
-  }, [activeIndex, isAnimating]);
-
-  const goToNext = () => {
-    if (isAnimating) return;
-    setIsAnimating(true);
-    setActiveIndex((prev) => (prev + 1) % testimonials.length);
-    setTimeout(() => setIsAnimating(false), 500);
-  };
-
-  const goToPrev = () => {
-    if (isAnimating) return;
-    setIsAnimating(true);
-    setActiveIndex((prev) => (prev - 1 + testimonials.length) % testimonials.length);
-    setTimeout(() => setIsAnimating(false), 500);
-  };
+  }, [activeIndex, step]);
 
   const currentTestimonial = testimonials[activeIndex];
 

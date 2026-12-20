@@ -58,7 +58,7 @@ test.describe('Landing Page', () => {
 
   test('should display newsletter section', async ({ page }) => {
     await expect(page.locator('#newsletter')).toBeVisible();
-    await expect(page.getByRole('heading', { name: /Subscribe to Our Newsletter/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Updates coming soon/i })).toBeVisible();
   });
 
   test('should display FAQ section', async ({ page }) => {

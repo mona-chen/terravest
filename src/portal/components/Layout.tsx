@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useNotifications } from '../contexts/NotificationsContext';
+import BrandLogo from '@/components/BrandLogo';
 import {
   LayoutDashboard,
   PieChart,
@@ -12,7 +13,6 @@ import {
   LogOut,
   Menu,
   X,
-  Building2,
   Search,
   ChevronDown,
   MessageSquare,
@@ -42,7 +42,7 @@ export default function Layout() {
   const [searchQuery, setSearchQuery] = useState('');
   const [, setShowSearchResults] = useState(false);
   const { user, logout } = useAuth();
-  const { unreadCount } = useData();
+  const { unreadNotifications: unreadCount, unreadMessages } = useNotifications();
   const location = useLocation();
   const navigate = useNavigate();
   const profileRef = useRef<HTMLDivElement>(null);
@@ -57,11 +57,6 @@ export default function Layout() {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
-
-  // Close sidebar on route change (mobile)
-  useEffect(() => {
-    setSidebarOpen(false);
-  }, [location.pathname]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,10 +86,7 @@ export default function Layout() {
         {/* Logo */}
         <div className="h-16 flex items-center px-6 border-b border-[#2A2A2A] flex-shrink-0">
           <NavLink to="/portal/dashboard" className="flex items-center gap-3">
-            <div className="w-8 h-8 bg-[#8FB8A3] flex items-center justify-center">
-              <Building2 className="w-4 h-4 text-[#0A0A0A]" />
-            </div>
-            <span className="text-lg font-semibold text-white">TerraVest</span>
+            <BrandLogo tone="light" size="sm" />
           </NavLink>
           <button 
             onClick={() => setSidebarOpen(false)}
@@ -109,12 +101,13 @@ export default function Layout() {
           {navigation.map((item) => {
             const Icon = item.icon;
             const isActive = location.pathname === item.path || location.pathname.startsWith(`${item.path}/`);
-            const isMessages = item.path === '/messages';
+            const isMessages = item.path === '/portal/messages';
             
             return (
               <NavLink
                 key={item.name}
                 to={item.path}
+                onClick={() => setSidebarOpen(false)}
                 className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 ${
                   isActive 
                     ? 'bg-[#8FB8A3]/10 text-[#8FB8A3]' 
@@ -123,9 +116,9 @@ export default function Layout() {
               >
                 <Icon className="w-5 h-5 flex-shrink-0" />
                 <span className="font-medium">{item.name}</span>
-                {isMessages && unreadCount > 0 && (
+                {isMessages && unreadMessages > 0 && (
                   <span className="ml-auto bg-[#8FB8A3] text-[#0A0A0A] text-xs font-medium px-2 py-0.5 rounded-full">
-                    {unreadCount}
+                    {unreadMessages}
                   </span>
                 )}
                 {isActive && !isMessages && (
@@ -210,11 +203,9 @@ export default function Layout() {
                 onClick={() => setProfileOpen(!profileOpen)}
                 className="flex items-center gap-3 p-1.5 rounded-lg hover:bg-[#1A1A1A] transition-colors"
               >
-                <img 
-                  src={user?.investor?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.name || '')}&background=8FB8A3&color=fff`} 
-                  alt={user?.name}
-                  className="w-8 h-8 rounded-full"
-                />
+                <span aria-hidden className="w-8 h-8 rounded-full bg-[#8FB8A3] text-[#0A0A0A] text-sm font-semibold flex items-center justify-center">
+                  {(user?.name || user?.email || '?').trim().charAt(0).toUpperCase()}
+                </span>
                 <div className="hidden sm:block text-left">
                   <p className="text-sm font-medium text-white">{user?.name}</p>
                   <p className="text-xs text-white/40">{user?.role === 'INVESTOR' ? 'Investor' : 'Administrator'}</p>

@@ -9,20 +9,32 @@ generator client {
 }
 
 model User {
-  id        String   @id @default(uuid())
-  email     String   @unique
-  password  String
-  name      String?
-  role      UserRole @default(INVESTOR)
-  status    UserStatus @default(ACTIVE)
-  createdAt DateTime @default(now())
+  id                 String     @id @default(uuid())
+  email              String     @unique
+  password           String
+  name               String?
+  role               UserRole   @default(INVESTOR)
+  status             UserStatus @default(PENDING)
+  createdAt          DateTime   @default(now())
+  emailVerifiedAt    DateTime?
+  emailNotifications Boolean    @default(true)
 
-  investors      Investor[]    @relation("UserInvestors")
-  documents      Document[]
-  notifications  Notification[]
-  messages       Message[]     @relation("UserMessages")
-  receivedMessages Message[]   @relation("UserMessagesRecipient")
-  refreshTokens  RefreshToken[]
+  investors                     Investor[]             @relation("UserInvestors")
+  documents                     Document[]
+  notifications                 Notification[]
+  messages                      Message[]              @relation("UserMessages")
+  receivedMessages              Message[]              @relation("UserMessagesRecipient")
+  refreshTokens                 RefreshToken[]
+  userTokens                    UserToken[]
+  verifiedInvestmentRequests    InvestmentRequest[]    @relation("VerifiedInvestmentRequests")
+  verifiedCapitalCalls          CapitalCall[]          @relation("VerifiedCapitalCalls")
+  eligibilityReviews            EligibilityReview[]    @relation("EligibilityReviewAdmin")
+  createdPaymentConfigurations  PaymentConfiguration[] @relation("PaymentConfigurationCreator")
+  recordedValuations            Valuation[]            @relation("ValuationRecorder")
+  auditLogs                     AuditLog[]             @relation("AuditActor")
+  conversations                 Conversation[]         @relation("InvestorConversations")
+  approvedPaymentConfigurations PaymentConfiguration[] @relation("PaymentConfigurationApprover")
+  assignedPaymentConfigurations PaymentConfiguration[] @relation("PaymentConfirmationAdmin")
 }
 
 enum UserRole {
@@ -33,126 +45,280 @@ enum UserRole {
 enum UserStatus {
   ACTIVE
   INACTIVE
+  PENDING
 }
 
 model Investor {
-  id            String   @id @default(uuid())
-  user          User     @relation(fields: [userId], references: [id], name: "UserInvestors")
-  userId        String   @unique
-  firstName     String?
-  lastName      String?
-  email         String   @unique
-  phone         String?
-  company       String?
-  avatar        String?
-  totalInvested Decimal  @default(0)
-  netWorth      Decimal  @default(0)
-  joinedAt      DateTime @default(now())
-  lastLoginAt   DateTime?
-  createdAt     DateTime @default(now())
+  id                      String            @id @default(uuid())
+  user                    User              @relation(fields: [userId], references: [id], name: "UserInvestors")
+  userId                  String            @unique
+  firstName               String?
+  lastName                String?
+  email                   String            @unique
+  phone                   String?
+  company                 String?
+  avatar                  String?
+  totalInvested           Decimal           @default(0)
+  netWorth                Decimal           @default(0)
+  joinedAt                DateTime          @default(now())
+  lastLoginAt             DateTime?
+  createdAt               DateTime          @default(now())
+  eligibilityStatus       EligibilityStatus @default(PENDING)
+  eligibilityReviewedAt   DateTime?
+  eligibilityReviewedById String?
+  eligibilityEvidenceRef  String?
 
-  portfolioHoldings PortfolioHolding[]
-  documents        Document[]
-  capitalCalls     CapitalCall[]
+  portfolioHoldings  PortfolioHolding[]
+  documents          Document[]
+  capitalCalls       CapitalCall[]
+  investmentRequests InvestmentRequest[]
+  eligibilityReviews EligibilityReview[]
+}
+
+enum EligibilityStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model EligibilityReview {
+  id                String            @id @default(uuid())
+  investor          Investor          @relation(fields: [investorId], references: [id])
+  investorId        String
+  reviewer          User              @relation("EligibilityReviewAdmin", fields: [reviewerId], references: [id])
+  reviewerId        String
+  decision          EligibilityStatus
+  evidenceReference String
+  note              String            @default("")
+  createdAt         DateTime          @default(now())
+
+  @@index([investorId, createdAt])
+}
+
+enum PaymentConfigurationStatus {
+  DRAFT
+  PUBLISHED
+  RETIRED
+}
+
+model PaymentConfiguration {
+  id                 String                     @id @default(uuid())
+  contactEmail       String
+  contactPhone       String                     @default("")
+  settlementCurrency String
+  instructions       String
+  paymentApprover    User                       @relation("PaymentConfirmationAdmin", fields: [paymentApproverId], references: [id])
+  paymentApproverId  String
+  status             PaymentConfigurationStatus @default(DRAFT)
+  createdBy          User                       @relation("PaymentConfigurationCreator", fields: [createdById], references: [id])
+  createdById        String
+  approvedBy         User?                      @relation("PaymentConfigurationApprover", fields: [approvedById], references: [id])
+  approvedById       String?
+  approvedAt         DateTime?
+  createdAt          DateTime                   @default(now())
+
+  @@index([status, createdAt])
 }
 
 model Company {
-  id          String   @id @default(uuid())
-  name        String   @unique
-  description String   @default("")
-  sector      String
-  founded     String   @default("")
-  headquarters String  @default("")
-  website     String?
-  logo        String?
-  valuation   Decimal
-  revenue     Decimal
-  employees   Int
-  metricsRevenueGrowth Decimal @default(0)
-  metricsProfitMargin  Decimal @default(0)
-  metricsCustomerCount Int     @default(0)
-  metricsMarketShare   Decimal @default(0)
-  createdAt   DateTime @default(now())
+  id                   String   @id @default(uuid())
+  name                 String   @unique
+  description          String   @default("")
+  sector               String
+  founded              String   @default("")
+  headquarters         String   @default("")
+  website              String?
+  logo                 String?
+  valuation            Decimal
+  revenue              Decimal
+  employees            Int
+  metricsRevenueGrowth Decimal  @default(0)
+  metricsProfitMargin  Decimal  @default(0)
+  metricsCustomerCount Int      @default(0)
+  metricsMarketShare   Decimal  @default(0)
+  createdAt            DateTime @default(now())
 
   portfolioHoldings PortfolioHolding[]
   opportunities     Opportunity[]
   documents         Document[]
+  valuations        Valuation[]
+}
+
+// A price per unit for a company, recorded by an admin. Recording one revalues
+// every active holding in that company; the rows are the valuation history.
+model Valuation {
+  id            String   @id @default(uuid())
+  company       Company  @relation(fields: [companyId], references: [id])
+  companyId     String
+  pricePerUnit  Decimal
+  effectiveDate DateTime
+  note          String   @default("")
+  recordedBy    User     @relation("ValuationRecorder", fields: [recordedById], references: [id])
+  recordedById  String
+  createdAt     DateTime @default(now())
+
+  @@index([companyId, effectiveDate])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actor      User?    @relation("AuditActor", fields: [actorId], references: [id])
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String
+  details    Json     @default("{}")
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
 }
 
 model PortfolioHolding {
-  id          String   @id @default(uuid())
-  investor    Investor @relation(fields: [investorId], references: [id])
-  investorId  String
-  company     Company  @relation(fields: [companyId], references: [id])
-  companyId   String
-  shares      Decimal
-  purchasePrice Decimal
-  currentPrice  Decimal @default(0)
-  status      PortfolioStatus @default(ACTIVE)
-  createdAt   DateTime @default(now())
+  id                  String             @id @default(uuid())
+  investor            Investor           @relation(fields: [investorId], references: [id])
+  investorId          String
+  company             Company            @relation(fields: [companyId], references: [id])
+  companyId           String
+  shares              Decimal
+  purchasePrice       Decimal
+  currentPrice        Decimal            @default(0)
+  status              PortfolioStatus    @default(ACTIVE)
+  investmentRequest   InvestmentRequest? @relation(fields: [investmentRequestId], references: [id])
+  investmentRequestId String?            @unique
+  exitedAt            DateTime?
+  createdAt           DateTime           @default(now())
 }
 
 model Document {
-  id           String   @id @default(uuid())
+  id           String        @id @default(uuid())
   name         String
-  category     String   @default("General")
+  category     String        @default("General")
   fileType     String
-  size         String   @default("0 KB")
-  url          String
-  isPublic     Boolean  @default(false)
-  accessLevel  String   @default("ALL")
-  downloads    Int      @default(0)
-  starred      Boolean  @default(false)
-  uploadedBy   User     @relation(fields: [uploadedById], references: [id])
+  size         String        @default("0 KB")
+  url          String        @default("")
+  isPublic     Boolean       @default(false)
+  accessLevel  String        @default("ALL")
+  downloads    Int           @default(0)
+  starred      Boolean       @default(false)
+  uploadedBy   User          @relation(fields: [uploadedById], references: [id])
   uploadedById String
-  company      Company? @relation(fields: [companyId], references: [id])
+  company      Company?      @relation(fields: [companyId], references: [id])
   companyId    String?
-  investor     Investor? @relation(fields: [investorId], references: [id])
+  investor     Investor?     @relation(fields: [investorId], references: [id])
   investorId   String?
-  createdAt    DateTime @default(now())
+  createdAt    DateTime      @default(now())
+  mimeType     String?
+  sizeBytes    Int?
+  sha256       String?
+  blob         DocumentBlob?
+}
+
+// File contents live apart from Document so listing documents never loads them.
+model DocumentBlob {
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  documentId String   @id
+  content    Bytes
 }
 
 model Notification {
-  id        String       @id @default(uuid())
+  id        String           @id @default(uuid())
   type      NotificationType
   title     String
   message   String
-  user      User         @relation(fields: [userId], references: [id])
+  user      User             @relation(fields: [userId], references: [id])
   userId    String
-  read      Boolean      @default(false)
-  createdAt DateTime     @default(now())
+  link      String?
+  read      Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  @@index([userId, read, createdAt])
 }
 
 enum NotificationType {
   INFO
   SUCCESS
   WARNING
+  ERROR
+}
+
+// A thread between one investor and the TerraVest team. Any admin can answer.
+model Conversation {
+  id            String    @id @default(uuid())
+  investor      User      @relation("InvestorConversations", fields: [investorId], references: [id])
+  investorId    String
+  subject       String
+  lastMessageAt DateTime  @default(now())
+  createdAt     DateTime  @default(now())
+  messages      Message[]
+
+  @@index([investorId, lastMessageAt])
+  @@index([lastMessageAt])
 }
 
 model Message {
-  id          String @id @default(uuid())
-  subject     String @default("")
-  content     String
-  sender      User   @relation("UserMessages", fields: [senderId], references: [id])
-  senderId    String
-  recipient   User   @relation("UserMessagesRecipient", fields: [recipientId], references: [id])
-  recipientId String
-  read        Boolean @default(false)
-  createdAt   DateTime @default(now())
+  id             String        @id @default(uuid())
+  conversation   Conversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversationId String?
+  subject        String        @default("")
+  content        String
+  sender         User          @relation("UserMessages", fields: [senderId], references: [id])
+  senderId       String
+  // Kept for messages sent before conversations existed. New messages belong to a conversation.
+  recipient      User?         @relation("UserMessagesRecipient", fields: [recipientId], references: [id])
+  recipientId    String?
+  // True when an admin wrote it. "read" means the other side has read it.
+  fromTeam       Boolean       @default(false)
+  read           Boolean       @default(false)
+  createdAt      DateTime      @default(now())
+
+  @@index([conversationId, createdAt])
 }
 
 model Opportunity {
-  id            String  @id @default(uuid())
-  company       Company @relation(fields: [companyId], references: [id])
-  companyId     String
-  title         String
-  description   String @default("")
-  targetAmount  Decimal
-  raisedAmount  Decimal @default(0)
-  minimumInvestment Decimal
-  maxInvestment Decimal?
-  status        OpportunityStatus @default(OPEN)
-  createdAt     DateTime @default(now())
+  id                 String              @id @default(uuid())
+  company            Company             @relation(fields: [companyId], references: [id])
+  companyId          String
+  title              String
+  description        String              @default("")
+  targetAmount       Decimal
+  raisedAmount       Decimal             @default(0)
+  minimumInvestment  Decimal
+  maxInvestment      Decimal?
+  unitPrice          Decimal             @default(1)
+  terms              String              @default("")
+  riskDisclosure     String              @default("")
+  closesAt           DateTime?
+  status             OpportunityStatus   @default(OPEN)
+  createdAt          DateTime            @default(now())
+  investmentRequests InvestmentRequest[]
+}
+
+model InvestmentRequest {
+  id               String                  @id @default(uuid())
+  investor         Investor                @relation(fields: [investorId], references: [id])
+  investorId       String
+  opportunity      Opportunity             @relation(fields: [opportunityId], references: [id])
+  opportunityId    String
+  amount           Decimal
+  status           InvestmentRequestStatus @default(PENDING)
+  paymentReference String?                 @unique
+  verifiedBy       User?                   @relation("VerifiedInvestmentRequests", fields: [verifiedById], references: [id])
+  verifiedById     String?
+  verifiedAt       DateTime?
+  holding          PortfolioHolding?
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+
+  @@index([investorId, createdAt])
+  @@index([opportunityId, status])
+}
+
+enum InvestmentRequestStatus {
+  PENDING
+  CONTACTED
+  DECLINED
+  FUNDED
 }
 
 enum OpportunityStatus {
@@ -161,16 +327,19 @@ enum OpportunityStatus {
 }
 
 model CapitalCall {
-  id          String           @id @default(uuid())
-  investor    Investor         @relation(fields: [investorId], references: [id])
-  investorId  String
-  title       String           @default("Capital Call")
-  description String           @default("")
-  amount      Decimal
-  dueDate     DateTime
-  paidAt      DateTime?
-  status      CapitalCallStatus  @default(PENDING)
-  createdAt   DateTime @default(now())
+  id               String            @id @default(uuid())
+  investor         Investor          @relation(fields: [investorId], references: [id])
+  investorId       String
+  title            String            @default("Capital Call")
+  description      String            @default("")
+  amount           Decimal
+  dueDate          DateTime
+  paidAt           DateTime?
+  paymentReference String?           @unique
+  verifiedBy       User?             @relation("VerifiedCapitalCalls", fields: [verifiedById], references: [id])
+  verifiedById     String?
+  status           CapitalCallStatus @default(PENDING)
+  createdAt        DateTime          @default(now())
 }
 
 enum CapitalCallStatus {
@@ -186,8 +355,52 @@ enum PortfolioStatus {
 
 model RefreshToken {
   id        String   @id @default(uuid())
-  token     String
+  token     String   @unique
   user      User     @relation(fields: [userId], references: [id])
   userId    String
   expiresAt DateTime
+}
+
+/// One-time links sent by email. Only the SHA-256 of the token is stored.
+model UserToken {
+  id        String       @id @default(uuid())
+  userId    String
+  purpose   TokenPurpose
+  tokenHash String       @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime     @default(now())
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+}
+
+enum TokenPurpose {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+/// Emails are written here in the same transaction as the change they describe,
+/// then delivered by the outbox worker with retries.
+model EmailOutbox {
+  id            String      @id @default(uuid())
+  to            String
+  subject       String
+  text          String
+  html          String
+  status        EmailStatus @default(PENDING)
+  attempts      Int         @default(0)
+  lastError     String?
+  nextAttemptAt DateTime    @default(now())
+  sentAt        DateTime?
+  createdAt     DateTime    @default(now())
+
+  @@index([status, nextAttemptAt])
+}
+
+enum EmailStatus {
+  PENDING
+  SENDING
+  SENT
+  FAILED
 }

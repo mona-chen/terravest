@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { Link } from 'react-router-dom';
-import { Eye, EyeOff, Lock, Mail, ArrowRight, Building2 } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import { Eye, EyeOff, Lock, Mail, ArrowRight } from 'lucide-react';
+import BrandLogo from '@/components/BrandLogo';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState('');
-  const { login, isLoading } = useAuth();
+  const { login, isSubmitting } = useAuth();
+  const notice = (useLocation().state as { notice?: string } | null)?.notice;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,10 +56,7 @@ export default function LoginPage() {
         <div className="relative z-10 flex flex-col justify-between p-16">
           <div>
             <div className="flex items-center gap-3 mb-8">
-              <div className="w-10 h-10 bg-[#8FB8A3] flex items-center justify-center">
-                <Building2 className="w-5 h-5 text-[#0A0A0A]" />
-              </div>
-              <span className="text-xl font-semibold text-white tracking-tight">TerraVest</span>
+              <BrandLogo tone="light" />
             </div>
           </div>
           
@@ -68,22 +66,11 @@ export default function LoginPage() {
               <span className="text-[#8FB8A3]">Investor Portal</span>
             </h1>
             <p className="text-lg text-white/60 max-w-md leading-relaxed">
-              Access your portfolio performance, documents, and investment insights 
-              in one secure place.
+              Access your recorded holdings, documents, and account updates.
             </p>
           </div>
           
-          <div className="flex items-center gap-8">
-            <div>
-              <div className="text-3xl font-semibold text-white mb-1">$247.5M</div>
-              <div className="text-sm text-white/40">Assets Under Management</div>
-            </div>
-            <div className="w-px h-12 bg-white/10" />
-            <div>
-              <div className="text-3xl font-semibold text-white mb-1">9+</div>
-              <div className="text-sm text-white/40">Portfolio Companies</div>
-            </div>
-          </div>
+          <p className="text-sm text-white/40">Access to your account requires a registered profile.</p>
         </div>
       </div>
 
@@ -92,10 +79,7 @@ export default function LoginPage() {
         <div className="w-full max-w-md">
           {/* Mobile logo */}
           <div className="lg:hidden flex items-center gap-3 mb-12">
-            <div className="w-10 h-10 bg-[#8FB8A3] flex items-center justify-center">
-              <Building2 className="w-5 h-5 text-[#0A0A0A]" />
-            </div>
-            <span className="text-xl font-semibold text-white">TerraVest</span>
+            <BrandLogo tone="light" />
           </div>
 
           <div className="mb-8">
@@ -103,8 +87,12 @@ export default function LoginPage() {
             <p className="text-white/50">Enter your credentials to access your account</p>
           </div>
 
+          {notice && !error && (
+            <div role="status" className="mb-6 p-4 bg-[#8FB8A3]/10 border border-[#8FB8A3]/30 rounded-lg text-sm text-[#8FB8A3]">{notice}</div>
+          )}
+
           {error && (
-            <div className="mb-6 p-4 bg-red-500/10 border border-red-500/30 rounded-lg">
+            <div role="alert" className="mb-6 p-4 bg-red-500/10 border border-red-500/30 rounded-lg">
               <p className="text-sm text-red-400">{error}</p>
             </div>
           )}
@@ -112,14 +100,16 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit} className="space-y-6">
             {/* Email */}
             <div>
-              <label className="block text-sm text-white/70 mb-2">Email Address</label>
+              <label htmlFor="login-email" className="block text-sm text-white/70 mb-2">Email address</label>
               <div className="relative">
                 <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
                 <input
+                  id="login-email"
                   type="email"
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="investor@terravest.cm"
+                  placeholder="you@example.com"
                   className="w-full bg-[#141414] border border-[#2A2A2A] rounded-lg pl-12 pr-4 py-3.5 text-white placeholder-white/30 focus:border-[#8FB8A3] transition-colors"
                 />
               </div>
@@ -127,11 +117,16 @@ export default function LoginPage() {
 
             {/* Password */}
             <div>
-              <label className="block text-sm text-white/70 mb-2">Password</label>
+              <div className="flex items-center justify-between mb-2">
+                <label htmlFor="login-password" className="block text-sm text-white/70">Password</label>
+                <Link to="/portal/forgot-password" className="text-sm text-[#8FB8A3] hover:underline">Forgot password?</Link>
+              </div>
               <div className="relative">
                 <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
                 <input
+                  id="login-password"
                   type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
@@ -140,6 +135,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
                   className="absolute right-4 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60 transition-colors"
                 >
                   {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
@@ -147,29 +143,13 @@ export default function LoginPage() {
               </div>
             </div>
 
-            {/* Remember me & Forgot password */}
-            <div className="flex items-center justify-between">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-4 h-4 rounded border-[#2A2A2A] bg-[#141414] text-[#8FB8A3] focus:ring-[#8FB8A3] focus:ring-offset-0"
-                />
-                <span className="text-sm text-white/50">Remember me</span>
-              </label>
-              <button type="button" className="text-sm text-[#8FB8A3] hover:underline">
-                Forgot password?
-              </button>
-            </div>
-
             {/* Submit button */}
             <button
               type="submit"
-              disabled={isLoading}
+              disabled={isSubmitting}
               className="w-full bg-[#8FB8A3] text-[#0A0A0A] font-medium py-3.5 rounded-lg flex items-center justify-center gap-2 hover:bg-[#7BA391] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
-              {isLoading ? (
+              {isSubmitting ? (
                 <div className="w-5 h-5 border-2 border-[#0A0A0A]/30 border-t-[#0A0A0A] rounded-full animate-spin" />
               ) : (
                 <>
@@ -183,24 +163,10 @@ export default function LoginPage() {
           <div className="mt-8 text-center">
             <p className="text-sm text-white/40">
               Don't have an account?{' '}
-              <Link to="/register" className="text-[#8FB8A3] hover:underline">Create account</Link>
+              <Link to="/portal/register" className="text-[#8FB8A3] hover:underline">Create account</Link>
             </p>
           </div>
 
-          {/* Demo credentials */}
-          <div className="mt-8 p-4 bg-[#141414] rounded-lg border border-[#2A2A2A]">
-            <p className="text-xs text-white/40 mb-2">Demo Credentials</p>
-            <p className="text-sm text-white/60">Email: investor@terravest.cm</p>
-            <p className="text-sm text-white/60">Password: password123</p>
-          </div>
-
-          {/* Footer */}
-          <div className="mt-8 text-center">
-            <p className="text-sm text-white/40">
-              Need help?{' '}
-              <button className="text-[#8FB8A3] hover:underline">Contact support</button>
-            </p>
-          </div>
         </div>
       </div>
     </div>

@@ -1,7 +1,7 @@
 import { useRef, useEffect, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { MapPin, Mail, Phone, Send, ArrowUpRight } from 'lucide-react';
+import { MapPin, Mail, Phone, Send } from 'lucide-react';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -103,8 +103,6 @@ export default function ContactSection() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    // Handle form submission
-    alert('Thank you for your message. We will get back to you soon.');
   };
 
   return (
@@ -232,9 +230,10 @@ export default function ContactSection() {
             <div className="form-item pt-4">
               <button 
                 type="submit"
+                disabled
                 className="magnetic inline-flex items-center gap-3 px-8 py-4 bg-[#8FB8A3] text-[#1A1A1A] font-medium hover:bg-white transition-colors duration-500 group"
               >
-                <span>Send Message</span>
+                <span>Message form unavailable</span>
                 <Send className="w-5 h-5 transition-transform duration-300 group-hover:translate-x-1" />
               </button>
             </div>
@@ -259,23 +258,6 @@ export default function ContactSection() {
                 </div>
               );
             })}
-
-            {/* Social links */}
-            <div className="info-item pt-8 border-t border-white/10">
-              <div className="text-caption text-white/50 mb-4">Follow Us</div>
-              <div className="flex gap-4">
-                {['LinkedIn', 'Twitter', 'Instagram'].map((social, index) => (
-                  <a
-                    key={index}
-                    href="#"
-                    className="flex items-center gap-2 text-white/70 hover:text-[#8FB8A3] transition-colors duration-300 group"
-                  >
-                    <span className="text-sm">{social}</span>
-                    <ArrowUpRight className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                  </a>
-                ))}
-              </div>
-            </div>
           </div>
         </div>
       </div>

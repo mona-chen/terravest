@@ -1,178 +1,48 @@
-# TerraVest Full-Stack Investment Platform
+# TerraVest
 
-## Overview
+React/Vite public site and investor/admin portal backed by Express, Prisma, and PostgreSQL.
 
-TerraVest is a production-ready full-stack investment platform with:
-- **Backend**: Node.js + Express + TypeScript + PostgreSQL + Prisma
-- **Frontend**: React + TypeScript + Vite + Tailwind CSS
-- **Authentication**: JWT with access tokens (15min) and refresh tokens (7days)
-- **Authorization**: Role-based access control (ADMIN, INVESTOR)
-- **Testing**: Jest with 100% coverage target
-- **Deployment**: Docker + Docker Compose
+**Release status: not yet approved for real investors or real money.** The portal workflows (registration, eligibility review, opportunities, funding, holdings, capital calls, documents, messages, email) are built and tested. Before launch:
 
-## Architecture
+- The firm must confirm or remove the public site's figures, testimonials and news: see [CONTENT_TO_VERIFY.md](CONTENT_TO_VERIFY.md).
+- Configure email (below) and send a test message from the deployed server.
+- Identity, eligibility and sanctions checks happen outside the portal; the team records the outcome when approving an investor.
 
-```
-┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
-│   Frontend      │────▶│   Backend API   │────▶│   PostgreSQL    │
-│   (Vite/React)  │     │   (Express)     │     │   (Prisma)      │
-└─────────────────┘     └─────────────────┘     └─────────────────┘
-```
+[PRODUCTION_READINESS_REVIEW.md](PRODUCTION_READINESS_REVIEW.md) is the original review that this work responds to.
 
-## Quick Start
+## Local development
 
-### Using Docker (Recommended)
+Install dependencies in the root and `server` directories with `npm ci`. Provide `DATABASE_URL`, `JWT_SECRET`, and `JWT_REFRESH_SECRET` to the server. The JWT secrets must each have at least 32 characters. Run committed migrations with `npx prisma migrate deploy` from `server`. Start the API with `npm run dev` from `server` and the frontend with `npm run dev` from the root.
 
-```bash
-# Start all services
-docker-compose up --build
+The seed script creates public demo credentials and sample financial data. Use it only on a disposable development database. It refuses to run with `NODE_ENV=production`.
 
-# Access:
-# Frontend: http://localhost
-# Backend API: http://localhost:3001/api
-# Health Check: http://localhost:3001/api/health
-```
+## Docker Compose staging setup
 
-### Manual Setup
+Set `POSTGRES_PASSWORD`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, and `ALLOWED_ORIGINS` in an untracked environment file or shell before `docker compose up --build`. Use a URL-safe database password because Compose places it in `DATABASE_URL`. The app is served on port 8080 by default. Configure TLS at the external gateway, and set `TRUST_PROXY_HOPS` to 1 plus the number of proxies in front of the container (2 on Railway) so rate limits apply per client. After upgrading, the refresh-token migration signs every user out once. The startup script applies committed Prisma migrations and fails on migration errors. `/health` checks the API and database.
 
-1. **Install dependencies**
-   ```bash
-   # Frontend
-   npm install
+### Email
 
-   # Backend
-   cd server && npm install
-   ```
+The portal emails people for registration confirmation, password resets and security notices, and for every event that needs someone's attention: approvals, investment request updates, capital calls, payments, new documents and messages. Each email is written to the `EmailOutbox` table in the same transaction as the change it describes, then a worker in the API process sends it, retrying with backoff (1 min, 5 min, 30 min, 2 h, 6 h) before marking it `FAILED`.
 
-2. **Setup environment**
-   ```bash
-   # server/.env
-   PORT=3001
-   DATABASE_URL="postgresql://user:password@localhost:5432/terravest"
-   JWT_SECRET="your-jwt-secret-min-32-characters"
-   JWT_REFRESH_SECRET="your-refresh-secret-min-32-characters"
-   ```
+Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `EMAIL_FROM` from your mail server's details (see `.env.example`; `SMTP_URL` works too). Mail is only sent over an encrypted connection unless `SMTP_REQUIRE_TLS=false`. The sender's domain needs SPF and DKIM records for that server or emails land in spam. Set `APP_URL` to the public site address so links in emails work. Without SMTP settings, development writes emails to the API log and production keeps them queued until they are set.
 
-3. **Initialize database**
-   ```bash
-   cd server
-   npx prisma migrate dev
-   npx prisma db seed
-   ```
-
-4. **Start servers**
-   ```bash
-   # Backend (Terminal 1)
-   cd server && npm run dev
-
-   # Frontend (Terminal 2)
-   npm run dev
-   ```
-
-## Project Structure
-
-```
-├── src/                          # Frontend source
-│   ├── lib/api/                  # API client library
-│   │   ├── client.ts             # Axios with interceptors
-│   │   ├── auth.api.ts           # Auth endpoints
-│   │   ├── portal.api.ts         # Portal endpoints
-│   │   └── types.ts              # TypeScript interfaces
-│   ├── portal/
-│   │   ├── contexts/
-│   │   │   ├── AuthContext.tsx   # JWT auth state
-│   │   │   └── DataContext.tsx   # API data state
-│   │   └── pages/                # 15+ portal pages
-│   └── ...
-├── server/                       # Backend source
-│   ├── src/
-│   │   ├── controllers/          # Route controllers
-│   │   ├── services/             # Business logic
-│   │   ├── middleware/           # Auth, validation
-│   │   ├── utils/                # JWT, password
-│   │   └── routes/               # API routes
-│   ├── prisma/
-│   │   └── schema.prisma         # 10 models
-│   └── tests/                    # Comprehensive tests
-├── docker-compose.yml
-└── .github/workflows/ci.yml      # CI/CD
-```
-
-## Database Schema
-
-| Model | Description |
-|-------|-------------|
-| User | Base user accounts |
-| Investor | Extended investor profiles |
-| Company | Portfolio companies |
-| PortfolioHolding | Investor investments |
-| Document | Files and reports |
-| Notification | User notifications |
-| Message | Internal messaging |
-| Opportunity | Investment opportunities |
-| CapitalCall | Capital call records |
-| RefreshToken | JWT refresh tokens |
-
-## API Endpoints
-
-### Auth (`/api/auth`)
-- `POST /register` - Register new investor
-- `POST /login` - Login
-- `POST /logout` - Logout
-- `GET /me` - Get current user
-
-### Portal (`/api/portal`) - Investor only
-- `GET /dashboard` - Dashboard stats
-- `GET /profile` - User profile
-- `PATCH /profile` - Update profile
-- `GET /portfolio` - Portfolio holdings
-- `GET /companies` - List companies
-- `GET /documents` - Documents
-- `GET /notifications` - Notifications
-- `GET /messages` - Messages
-
-### Admin (`/api/admin`) - Admin only
-- `GET /dashboard` - Admin dashboard
-- `GET /users` - List users
-- `GET /users/:id` - User details
-- `GET /companies` - List companies
-- `POST /companies` - Create company
-- `GET /documents` - All documents
-- `POST /documents` - Upload document
-
-## Demo Credentials
-
-- **Email**: investor@terravest.cm
-- **Password**: password123
-
-## Testing
+Before go-live, check the settings by sending one test email from the running container (Railway: open a shell on the service):
 
 ```bash
-# Backend tests with coverage
-cd server
-npm run test:coverage
-
-# Frontend tests
-npm test
+node dist/scripts/email-test.js you@your-domain.com
 ```
 
-## Security Features
+Locally: `cd server && npm run email:test -- you@your-domain.com`. It reports whether it could connect, sign in and send, with a hint when it can't. To see stuck emails: `SELECT "to", subject, attempts, "lastError" FROM "EmailOutbox" WHERE status <> 'SENT';`
 
-- JWT authentication (access/refresh tokens)
-- Bcrypt password hashing
-- Role-based access control
-- Rate limiting
-- Helmet security headers
-- CORS protection
+Users can turn off notification emails in Account settings. Security emails (confirmation, password reset, password changed) are always sent.
 
-## CI/CD
+Do not point this stack at an investor database until the release blockers in the review are resolved and the migration and backup/restore process have been exercised on staging.
 
-GitHub Actions automatically:
-1. Tests backend with coverage
-2. Tests frontend build
-3. Builds Docker images
-4. Deploys on main branch
+## Checks
 
-## License
+- Root: `npm run build`, `npm run lint` (covers the frontend and the server)
+- Server: `npm run build`, `npm test` (unit tests with a mocked database)
+- Server, against a real PostgreSQL: `TEST_DATABASE_URL=postgresql://… npm run test:db`. This **wipes** that database, and it migrates and uses only `TEST_DATABASE_URL`, never `DATABASE_URL`.
+- Both packages: `npm audit --omit=dev`
 
-MIT
+The Playwright suite in `e2e/` (about 150 tests) was written for the earlier portal screens. Many of those screens have since been rebuilt, so expect failures until it is updated. It is not run in CI. It needs the seeded demo accounts, the frontend, the API and Playwright Chromium.

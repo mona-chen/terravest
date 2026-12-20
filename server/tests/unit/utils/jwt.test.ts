@@ -1,5 +1,5 @@
 import jwt from 'jsonwebtoken';
-import { signAccessToken, signRefreshToken, verifyAccessToken, verifyRefreshToken, decodeToken } from '../../../src/utils/jwt';
+import { signAccessToken, signRefreshToken, verifyAccessToken, verifyRefreshToken } from '../../../src/utils/jwt';
 
 describe('JWT Utils', () => {
   const mockPayload = {
@@ -15,7 +15,7 @@ describe('JWT Utils', () => {
       expect(token).toBeDefined();
       expect(typeof token).toBe('string');
       
-      const decoded = jwt.decode(token) as any;
+      const decoded = jwt.decode(token) as jwt.JwtPayload;
       expect(decoded.userId).toBe(mockPayload.userId);
       expect(decoded.email).toBe(mockPayload.email);
       expect(decoded.role).toBe(mockPayload.role);

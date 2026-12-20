@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from 'react';
-import { authApi, portalApi } from '@/lib/api';
+import { getErrorMessage } from '../components/admin/format';
+import { authApi } from '@/lib/api';
 import type { User, ProfileUpdate } from '@/lib/api/types';
 
 import type { RegisterData } from '@/lib/api/types';
@@ -8,6 +9,7 @@ interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  isSubmitting: boolean;
   login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   register: (data: RegisterData) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
@@ -20,6 +22,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     const init = async () => {
@@ -39,7 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = useCallback(async (email: string, password: string): Promise<{ success: boolean; error?: string }> => {
-    setIsLoading(true);
+    setIsSubmitting(true);
     
     try {
       const response = await authApi.login({ email, password });
@@ -48,35 +51,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       localStorage.setItem('terravest_refresh_token', response.refreshToken);
       
       setUser(response.user);
-      setIsLoading(false);
+      setIsSubmitting(false);
       return { success: true };
-    } catch (error: any) {
-      setIsLoading(false);
-      return { 
-        success: false, 
-        error: error.response?.data?.error?.message || 'Login failed. Please try again.' 
-      };
+    } catch (error: unknown) {
+      setIsSubmitting(false);
+      return { success: false, error: getErrorMessage(error, 'Login failed. Please try again.') };
     }
   }, []);
 
   const register = useCallback(async (data: RegisterData): Promise<{ success: boolean; error?: string }> => {
-    setIsLoading(true);
+    setIsSubmitting(true);
 
     try {
-      const response = await authApi.register(data);
-
-      localStorage.setItem('terravest_access_token', response.accessToken);
-      localStorage.setItem('terravest_refresh_token', response.refreshToken);
-
-      setUser(response.user);
-      setIsLoading(false);
+      await authApi.register(data);
+      setIsSubmitting(false);
       return { success: true };
-    } catch (error: any) {
-      setIsLoading(false);
-      return {
-        success: false,
-        error: error.response?.data?.error?.message || 'Registration failed. Please try again.',
-      };
+    } catch (error: unknown) {
+      setIsSubmitting(false);
+      return { success: false, error: getErrorMessage(error, 'Registration failed. Please try again.') };
     }
   }, []);
 
@@ -84,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await authApi.logout();
     } catch {
+      // Signing out locally still matters if the server call fails.
     } finally {
       localStorage.removeItem('terravest_access_token');
       localStorage.removeItem('terravest_refresh_token');
@@ -94,37 +87,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const updateProfile = useCallback(async (updates: ProfileUpdate): Promise<{ success: boolean; error?: string }> => {
     if (!user) return { success: false, error: 'Not authenticated' };
     
-    setIsLoading(true);
+    setIsSubmitting(true);
     
     try {
-      const response = await portalApi.updateProfile(updates);
+      const response = await authApi.updateMe(updates);
       setUser(response.user);
-      setIsLoading(false);
+      setIsSubmitting(false);
       return { success: true };
-    } catch (error: any) {
-      setIsLoading(false);
-      return { 
-        success: false, 
-        error: error.response?.data?.error?.message || 'Update failed' 
-      };
+    } catch (error: unknown) {
+      setIsSubmitting(false);
+      return { success: false, error: getErrorMessage(error, 'Update failed') };
     }
   }, [user]);
 
   const changePassword = useCallback(async (currentPassword: string, newPassword: string): Promise<{ success: boolean; error?: string }> => {
     if (!user) return { success: false, error: 'Not authenticated' };
     
-    setIsLoading(true);
+    setIsSubmitting(true);
     
     try {
-      await authApi.changePassword({ currentPassword, newPassword });
-      setIsLoading(false);
+      // The server ends every other session and returns a fresh one for this device.
+      const tokens = await authApi.changePassword({ currentPassword, newPassword });
+      localStorage.setItem('terravest_access_token', tokens.accessToken);
+      localStorage.setItem('terravest_refresh_token', tokens.refreshToken);
+      setIsSubmitting(false);
       return { success: true };
-    } catch (error: any) {
-      setIsLoading(false);
-      return { 
-        success: false, 
-        error: error.response?.data?.error?.message || 'Password change failed' 
-      };
+    } catch (error: unknown) {
+      setIsSubmitting(false);
+      return { success: false, error: getErrorMessage(error, 'Password change failed') };
     }
   }, [user]);
 
@@ -134,6 +124,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         isAuthenticated: !!user,
         isLoading,
+        isSubmitting,
         login,
         register,
         logout,
@@ -146,6 +137,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
   const context = useContext(AuthContext);
   if (context === undefined) {

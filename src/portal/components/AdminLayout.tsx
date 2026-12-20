@@ -1,33 +1,41 @@
 import { useState, useEffect, useRef } from 'react';
 import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import BrandLogo from '@/components/BrandLogo';
 import {
   LayoutDashboard,
   Users,
   PieChart,
   TrendingUp,
   FileText,
-  BarChart3,
-  Settings,
   LogOut,
   Menu,
   X,
-  Building2,
   Search,
   ChevronDown,
-  User,
+  DollarSign,
+  Settings,
+  Building2,
+  History,
+  MessageSquare,
+  FolderOpen,
   Bell,
-  Shield,
+  UserCog,
 } from 'lucide-react';
+import { useNotifications } from '../contexts/NotificationsContext';
 
 const navigation = [
   { name: 'Dashboard', path: '/portal/admin/dashboard', icon: LayoutDashboard },
   { name: 'Users', path: '/portal/admin/users', icon: Users },
-  { name: 'Portfolios', path: '/portal/admin/portfolios', icon: PieChart },
+  { name: 'Companies', path: '/portal/admin/companies', icon: Building2 },
   { name: 'Opportunities', path: '/portal/admin/opportunities', icon: TrendingUp },
-  { name: 'Documents', path: '/portal/admin/documents', icon: FileText },
-  { name: 'Analytics', path: '/portal/admin/analytics', icon: BarChart3 },
-  { name: 'Settings', path: '/portal/admin/settings', icon: Settings },
+  { name: 'Portfolios', path: '/portal/admin/portfolios', icon: PieChart },
+  { name: 'Investment requests', path: '/portal/admin/investment-requests', icon: FileText },
+  { name: 'Messages', path: '/portal/admin/messages', icon: MessageSquare },
+  { name: 'Documents', path: '/portal/admin/documents', icon: FolderOpen },
+  { name: 'Capital calls', path: '/portal/admin/capital-calls', icon: DollarSign },
+  { name: 'Payment settings', path: '/portal/admin/payment-settings', icon: Settings },
+  { name: 'Audit log', path: '/portal/admin/audit-log', icon: History },
 ];
 
 export default function AdminLayout() {
@@ -35,6 +43,7 @@ export default function AdminLayout() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const { user, logout } = useAuth();
+  const { unreadNotifications, unreadMessages } = useNotifications();
   const location = useLocation();
   const navigate = useNavigate();
   const profileRef = useRef<HTMLDivElement>(null);
@@ -48,10 +57,6 @@ export default function AdminLayout() {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
-
-  useEffect(() => {
-    setSidebarOpen(false);
-  }, [location.pathname]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,11 +85,8 @@ export default function AdminLayout() {
         {/* Logo */}
         <div className="h-16 flex items-center px-6 border-b border-[#2A2A2A] flex-shrink-0">
           <NavLink to="/portal/admin/dashboard" className="flex items-center gap-3">
-            <div className="w-8 h-8 bg-[#8FB8A3] flex items-center justify-center">
-              <Shield className="w-4 h-4 text-[#0A0A0A]" />
-            </div>
             <div>
-              <span className="text-lg font-semibold text-white">TerraVest</span>
+              <BrandLogo tone="light" size="sm" />
               <span className="text-xs text-[#8FB8A3] block -mt-1">Admin</span>
             </div>
           </NavLink>
@@ -106,6 +108,7 @@ export default function AdminLayout() {
               <NavLink
                 key={item.name}
                 to={item.path}
+                onClick={() => setSidebarOpen(false)}
                 className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 ${
                   isActive 
                     ? 'bg-[#8FB8A3]/10 text-[#8FB8A3]' 
@@ -114,7 +117,9 @@ export default function AdminLayout() {
               >
                 <Icon className="w-5 h-5 flex-shrink-0" />
                 <span className="font-medium">{item.name}</span>
-                {isActive && (
+                {item.path.endsWith('/messages') && unreadMessages > 0 ? (
+                  <span className="ml-auto bg-[#8FB8A3] text-[#0A0A0A] text-xs font-medium px-2 py-0.5 rounded-full">{unreadMessages}</span>
+                ) : isActive && (
                   <div className="ml-auto w-1.5 h-1.5 bg-[#8FB8A3] rounded-full" />
                 )}
               </NavLink>
@@ -124,13 +129,6 @@ export default function AdminLayout() {
 
         {/* Bottom section */}
         <div className="absolute bottom-0 left-0 right-0 p-4 border-t border-[#2A2A2A] bg-[#141414]">
-          <NavLink
-            to="/portal/dashboard"
-            className="flex items-center gap-3 px-4 py-2.5 rounded-lg text-white/60 hover:bg-[#1A1A1A] hover:text-white transition-all duration-200"
-          >
-            <Building2 className="w-5 h-5 flex-shrink-0" />
-            <span className="font-medium text-sm">Back to Portal</span>
-          </NavLink>
           <button 
             onClick={logout}
             className="mt-1 flex items-center gap-3 px-4 py-2.5 w-full text-white/60 hover:bg-red-500/10 hover:text-red-400 rounded-lg transition-all duration-200"
@@ -166,24 +164,22 @@ export default function AdminLayout() {
           </div>
 
           <div className="flex items-center gap-3">
-            <NavLink 
-              to="/admin/notifications"
-              className="relative p-2 text-white/50 hover:text-white hover:bg-[#1A1A1A] rounded-lg transition-colors"
-            >
+            <NavLink to="/portal/admin/notifications" className="relative p-2 text-white/50 hover:text-white hover:bg-[#1A1A1A] rounded-lg transition-colors" aria-label={`Notifications${unreadNotifications ? `, ${unreadNotifications} unread` : ''}`}>
               <Bell className="w-5 h-5" />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full" />
+              {unreadNotifications > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-[#8FB8A3] text-[#0A0A0A] text-[10px] font-semibold rounded-full flex items-center justify-center">
+                  {unreadNotifications > 99 ? '99+' : unreadNotifications}
+                </span>
+              )}
             </NavLink>
-
             <div className="relative" ref={profileRef}>
               <button 
                 onClick={() => setProfileOpen(!profileOpen)}
                 className="flex items-center gap-3 p-1.5 rounded-lg hover:bg-[#1A1A1A] transition-colors"
               >
-                <img 
-                  src={user?.investor?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.name || '')}&background=8FB8A3&color=fff`} 
-                  alt={user?.name}
-                  className="w-8 h-8 rounded-full"
-                />
+                <span aria-hidden className="w-8 h-8 rounded-full bg-[#8FB8A3] text-[#0A0A0A] text-sm font-semibold flex items-center justify-center">
+                  {(user?.name || user?.email || '?').trim().charAt(0).toUpperCase()}
+                </span>
                 <div className="hidden sm:block text-left">
                   <p className="text-sm font-medium text-white">{user?.name}</p>
                   <p className="text-xs text-white/40">Administrator</p>
@@ -197,13 +193,13 @@ export default function AdminLayout() {
                     <p className="text-sm font-medium text-white">{user?.name}</p>
                     <p className="text-xs text-white/40">{user?.email}</p>
                   </div>
-                  <NavLink 
-                    to="/admin/settings"
+                  <NavLink
+                    to="/portal/admin/settings"
                     onClick={() => setProfileOpen(false)}
-                    className="flex items-center gap-3 px-4 py-2 text-white/60 hover:text-white hover:bg-[#2A2A2A] transition-colors"
+                    className="flex items-center gap-3 w-full px-4 py-2 mt-2 text-white/70 hover:text-white hover:bg-[#2A2A2A] transition-colors"
                   >
-                    <User className="w-4 h-4" />
-                    Profile
+                    <UserCog className="w-4 h-4" />
+                    Account settings
                   </NavLink>
                   <div className="border-t border-[#2A2A2A] mt-2 pt-2">
                     <button 

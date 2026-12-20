@@ -1,407 +1,136 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Bell, KeyRound, Mail } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { portalApi } from '@/lib/api';
-import { 
-  Bell, 
-  Mail, 
-  Smartphone, 
-  Shield, 
-  Eye, 
-  EyeOff,
-  Lock,
-  Check,
-  AlertCircle,
-  Save,
-  User,
-  Monitor,
-  Moon,
-  Smartphone as DeviceIcon,
-} from 'lucide-react';
+
+const card = 'bg-[#141414] border border-[#2A2A2A] rounded-xl p-6';
+const input = 'mt-2 w-full bg-[#1A1A1A] border border-[#2A2A2A] rounded-lg p-3 text-white focus:border-[#8FB8A3] focus:outline-none';
 
 export default function SettingsPage() {
-  const { changePassword, isLoading, user } = useAuth();
-  const [activeTab, setActiveTab] = useState<'account' | 'notifications' | 'security' | 'appearance'>('account');
-  const [showSuccess, setShowSuccess] = useState(false);
-  const [successMessage, setSuccessMessage] = useState('');
-  
-  const [notificationSettings, setNotificationSettings] = useState({
-    emailNotifications: true,
-    smsNotifications: false,
-    marketingEmails: false,
-    portfolioUpdates: true,
-    documentAlerts: true,
-    dividendNotifications: true,
-    marketNews: false,
-  });
-
-  const [passwordData, setPasswordData] = useState({
-    currentPassword: '',
-    newPassword: '',
-    confirmPassword: '',
-  });
-  const [showPasswords, setShowPasswords] = useState({
-    current: false,
-    new: false,
-    confirm: false,
-  });
-
-  const [darkMode, setDarkMode] = useState(true);
-
-  const handleNotificationChange = async (key: keyof typeof notificationSettings) => {
-    const next = { ...notificationSettings, [key]: !notificationSettings[key] };
-    setNotificationSettings(next);
-    try {
-      await portalApi.updateSettings(next);
-      setSuccessMessage('Notification preferences updated');
-    } catch {
-      setSuccessMessage('Failed to update preferences');
-    }
-    setShowSuccess(true);
-    setTimeout(() => setShowSuccess(false), 3000);
-  };
-
-  const handlePasswordChange = async () => {
-    if (passwordData.newPassword !== passwordData.confirmPassword) {
-      return;
-    }
-    
-    const result = await changePassword(passwordData.currentPassword, passwordData.newPassword);
-    
-    if (result.success) {
-      setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
-      setSuccessMessage('Password changed successfully');
-      setShowSuccess(true);
-      setTimeout(() => setShowSuccess(false), 3000);
-    }
-  };
-
-  const tabs = [
-    { id: 'account', label: 'Account', icon: User },
-    { id: 'notifications', label: 'Notifications', icon: Bell },
-    { id: 'security', label: 'Security', icon: Shield },
-    { id: 'appearance', label: 'Appearance', icon: Monitor },
-  ] as const;
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'ADMIN';
 
   return (
-    <div className="max-w-4xl mx-auto animate-fadeIn">
-      <div className="mb-8">
-        <h1 className="text-2xl font-semibold text-white mb-1">Settings</h1>
-        <p className="text-white/50">Manage your account settings and preferences</p>
+    <div className="max-w-2xl space-y-6 animate-fadeIn">
+      <div>
+        <h1 className="text-2xl font-semibold text-white">Account settings</h1>
+        <p className="text-white/50 mt-1">Your sign-in details and how we contact you</p>
       </div>
 
-      {showSuccess && (
-        <div className="mb-6 p-4 bg-green-500/10 border border-green-500/30 rounded-lg flex items-center gap-3 animate-slideUp">
-          <Check className="w-5 h-5 text-green-400" />
-          <span className="text-green-400">{successMessage}</span>
-        </div>
-      )}
-
-      <div className="flex gap-1 bg-[#141414] border border-[#2A2A2A] rounded-lg p-1 w-fit mb-6 flex-wrap">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                activeTab === tab.id
-                  ? 'bg-[#8FB8A3] text-[#0A0A0A]'
-                  : 'text-white/50 hover:text-white hover:bg-[#1A1A1A]'
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {activeTab === 'account' && (
-        <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-6">
-          <h3 className="text-lg font-medium text-white mb-6">Account Information</h3>
-          <div className="space-y-6">
-            <div>
-              <label className="block text-sm text-white/50 mb-2">Full Name</label>
-              <input
-                type="text"
-                value={user?.name || ''}
-                disabled
-                className="w-full bg-[#1A1A1A] border border-[#2A2A2A] rounded-lg px-4 py-3 text-white/50 cursor-not-allowed"
-              />
-            </div>
-            <div>
-              <label className="block text-sm text-white/50 mb-2">Email Address</label>
-              <input
-                type="email"
-                value={user?.email || ''}
-                disabled
-                className="w-full bg-[#1A1A1A] border border-[#2A2A2A] rounded-lg px-4 py-3 text-white/50 cursor-not-allowed"
-              />
-            </div>
-            <div>
-              <label className="block text-sm text-white/50 mb-2">Role</label>
-              <input
-                type="text"
-                value={user?.role || ''}
-                disabled
-                className="w-full bg-[#1A1A1A] border border-[#2A2A2A] rounded-lg px-4 py-3 text-white/50 cursor-not-allowed"
-              />
-            </div>
+      <section className={card} aria-labelledby="account-heading">
+        <div className="flex items-start gap-4">
+          <div className="w-10 h-10 rounded-lg bg-[#8FB8A3]/10 flex items-center justify-center shrink-0"><Mail className="w-5 h-5 text-[#8FB8A3]" /></div>
+          <div className="min-w-0">
+            <h2 id="account-heading" className="text-white font-medium">Signed in as</h2>
+            <p className="text-white/70 mt-1 break-all">{user?.email}</p>
+            {!isAdmin && <Link to="/portal/profile" className="text-[#8FB8A3] text-sm mt-3 inline-block hover:underline">Edit profile</Link>}
           </div>
         </div>
-      )}
+      </section>
 
-      {activeTab === 'notifications' && (
-        <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-6">
-          <h3 className="text-lg font-medium text-white mb-6">Notification Preferences</h3>
-          
-          <div className="space-y-6">
-            <div className="flex items-center justify-between p-4 bg-[#1A1A1A] rounded-lg">
-              <div className="flex items-start gap-4">
-                <div className="w-10 h-10 bg-blue-500/10 rounded-lg flex items-center justify-center">
-                  <Mail className="w-5 h-5 text-blue-400" />
-                </div>
-                <div>
-                  <h4 className="font-medium text-white mb-1">Email Notifications</h4>
-                  <p className="text-sm text-white/50">Receive updates and alerts via email</p>
-                </div>
-              </div>
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={notificationSettings.emailNotifications}
-                  onChange={() => handleNotificationChange('emailNotifications')}
-                  className="sr-only peer"
-                />
-                <div className="w-11 h-6 bg-[#2A2A2A] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#8FB8A3]"></div>
-              </label>
-            </div>
-
-            <div className="flex items-center justify-between p-4 bg-[#1A1A1A] rounded-lg">
-              <div className="flex items-start gap-4">
-                <div className="w-10 h-10 bg-green-500/10 rounded-lg flex items-center justify-center">
-                  <Smartphone className="w-5 h-5 text-green-400" />
-                </div>
-                <div>
-                  <h4 className="font-medium text-white mb-1">SMS Notifications</h4>
-                  <p className="text-sm text-white/50">Receive urgent alerts via SMS</p>
-                </div>
-              </div>
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={notificationSettings.smsNotifications}
-                  onChange={() => handleNotificationChange('smsNotifications')}
-                  className="sr-only peer"
-                />
-                <div className="w-11 h-6 bg-[#2A2A2A] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#8FB8A3]"></div>
-              </label>
-            </div>
-
-            <div className="border-t border-[#2A2A2A] pt-6">
-              <h4 className="text-sm font-medium text-white/70 mb-4">Notification Types</h4>
-              
-              <div className="space-y-4">
-                {[
-                  { key: 'portfolioUpdates', label: 'Portfolio Updates', desc: 'Changes in your portfolio value and performance' },
-                  { key: 'documentAlerts', label: 'Document Alerts', desc: 'New documents available in your vault' },
-                  { key: 'dividendNotifications', label: 'Dividend Notifications', desc: 'Upcoming and received dividend payments' },
-                  { key: 'marketNews', label: 'Market News', desc: 'Relevant market updates and insights' },
-                  { key: 'marketingEmails', label: 'Marketing Emails', desc: 'Product updates and promotional content' },
-                ].map((item) => (
-                  <div key={item.key} className="flex items-center justify-between">
-                    <div>
-                      <h5 className="text-sm font-medium text-white">{item.label}</h5>
-                      <p className="text-xs text-white/40">{item.desc}</p>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={notificationSettings[item.key as keyof typeof notificationSettings]}
-                        onChange={() => handleNotificationChange(item.key as keyof typeof notificationSettings)}
-                        className="sr-only peer"
-                      />
-                      <div className="w-9 h-5 bg-[#2A2A2A] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#8FB8A3]"></div>
-                    </label>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {activeTab === 'security' && (
-        <div className="space-y-6">
-          <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-6">
-            <h3 className="text-lg font-medium text-white mb-6">Change Password</h3>
-            
-            <div className="space-y-4 max-w-md">
-              <div>
-                <label htmlFor="current-password" className="block text-sm text-white/50 mb-2">Current Password</label>
-                <div className="relative">
-                  <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
-                  <input
-                    id="current-password"
-                    type={showPasswords.current ? 'text' : 'password'}
-                    value={passwordData.currentPassword}
-                    onChange={(e) => setPasswordData({ ...passwordData, currentPassword: e.target.value })}
-                    placeholder="Enter current password"
-                    className="w-full bg-[#1A1A1A] border border-[#2A2A2A] rounded-lg pl-12 pr-12 py-3 text-white placeholder-white/30 focus:border-[#8FB8A3] transition-colors"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPasswords({ ...showPasswords, current: !showPasswords.current })}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-white/30 hover:text-white"
-                  >
-                    {showPasswords.current ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="new-password" className="block text-sm text-white/50 mb-2">New Password</label>
-                <div className="relative">
-                  <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
-                  <input
-                    id="new-password"
-                    type={showPasswords.new ? 'text' : 'password'}
-                    value={passwordData.newPassword}
-                    onChange={(e) => setPasswordData({ ...passwordData, newPassword: e.target.value })}
-                    placeholder="Enter new password"
-                    className="w-full bg-[#1A1A1A] border border-[#2A2A2A] rounded-lg pl-12 pr-12 py-3 text-white placeholder-white/30 focus:border-[#8FB8A3] transition-colors"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPasswords({ ...showPasswords, new: !showPasswords.new })}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-white/30 hover:text-white"
-                  >
-                    {showPasswords.new ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="confirm-password" className="block text-sm text-white/50 mb-2">Confirm New Password</label>
-                <div className="relative">
-                  <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/30" />
-                  <input
-                    id="confirm-password"
-                    type={showPasswords.confirm ? 'text' : 'password'}
-                    value={passwordData.confirmPassword}
-                    onChange={(e) => setPasswordData({ ...passwordData, confirmPassword: e.target.value })}
-                    placeholder="Confirm new password"
-                    className="w-full bg-[#1A1A1A] border border-[#2A2A2A] rounded-lg pl-12 pr-12 py-3 text-white placeholder-white/30 focus:border-[#8FB8A3] transition-colors"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPasswords({ ...showPasswords, confirm: !showPasswords.confirm })}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-white/30 hover:text-white"
-                  >
-                    {showPasswords.confirm ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                  </button>
-                </div>
-                {passwordData.confirmPassword && passwordData.newPassword !== passwordData.confirmPassword && (
-                  <p className="text-xs text-red-400 mt-1">Passwords do not match</p>
-                )}
-              </div>
-
-              <button
-                onClick={handlePasswordChange}
-                disabled={
-                  isLoading || 
-                  !passwordData.currentPassword || 
-                  !passwordData.newPassword || 
-                  passwordData.newPassword !== passwordData.confirmPassword
-                }
-                className="px-6 py-3 bg-[#8FB8A3] text-[#0A0A0A] rounded-lg font-medium hover:bg-[#7BA391] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
-              >
-                {isLoading ? (
-                  <div className="w-4 h-4 border-2 border-[#0A0A0A]/30 border-t-[#0A0A0A] rounded-full animate-spin" />
-                ) : (
-                  <Save className="w-4 h-4" />
-                )}
-                Change Password
-              </button>
-            </div>
-          </div>
-
-          <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-6">
-            <div className="flex items-start justify-between">
-              <div className="flex items-start gap-4">
-                <div className="w-10 h-10 bg-[#8FB8A3]/10 rounded-lg flex items-center justify-center">
-                  <Shield className="w-5 h-5 text-[#8FB8A3]" />
-                </div>
-                <div>
-                  <h3 className="font-medium text-white mb-1">Two-Factor Authentication</h3>
-                  <p className="text-sm text-white/50">Add an extra layer of security to your account</p>
-                </div>
-              </div>
-              <button className="px-4 py-2 border border-[#2A2A2A] text-white/70 rounded-lg text-sm hover:text-white hover:border-[#8FB8A3] transition-colors">
-                Enable 2FA
-              </button>
-            </div>
-          </div>
-
-          <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-6">
-            <h3 className="text-lg font-medium text-white mb-4">Connected Devices</h3>
-            <div className="space-y-3">
-              <div className="flex items-center justify-between p-3 bg-[#1A1A1A] rounded-lg">
-                <div className="flex items-center gap-3">
-                  <DeviceIcon className="w-5 h-5 text-white/50" />
-                  <div>
-                    <p className="text-sm text-white">Current Browser</p>
-                    <p className="text-xs text-white/40">Active now</p>
-                  </div>
-                </div>
-                <span className="text-xs text-green-400">Current</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-yellow-500/5 border border-yellow-500/20 rounded-xl p-4">
-            <div className="flex items-start gap-3">
-              <AlertCircle className="w-5 h-5 text-yellow-400 flex-shrink-0 mt-0.5" />
-              <div>
-                <h4 className="text-sm font-medium text-yellow-400 mb-1">Security Tip</h4>
-                <p className="text-sm text-white/50">Use a strong, unique password and enable two-factor authentication for maximum security.</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {activeTab === 'appearance' && (
-        <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-6">
-          <h3 className="text-lg font-medium text-white mb-6">Appearance</h3>
-          
-          <div className="space-y-4">
-            <div className="flex items-center justify-between p-4 bg-[#1A1A1A] rounded-lg">
-              <div className="flex items-center gap-3">
-                <Moon className="w-5 h-5 text-white/50" />
-                <div>
-                  <p className="text-sm font-medium text-white">Dark Mode</p>
-                  <p className="text-xs text-white/40">Use dark theme across the platform</p>
-                </div>
-              </div>
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={darkMode}
-                  onChange={() => {
-                    setDarkMode(!darkMode);
-                    setSuccessMessage('Appearance updated');
-                    setShowSuccess(true);
-                    setTimeout(() => setShowSuccess(false), 3000);
-                  }}
-                  className="sr-only peer"
-                />
-                <div className="w-11 h-6 bg-[#2A2A2A] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#8FB8A3]"></div>
-              </label>
-            </div>
-          </div>
-        </div>
-      )}
+      <EmailPreference />
+      <ChangePassword />
     </div>
+  );
+}
+
+function EmailPreference() {
+  const { user, updateProfile } = useAuth();
+  const enabled = user?.emailNotifications !== false;
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+
+  const toggle = async () => {
+    setSaving(true);
+    setMessage('');
+    setError('');
+    const result = await updateProfile({ emailNotifications: !enabled });
+    setSaving(false);
+    if (result.success) setMessage(!enabled ? 'Email notifications are on.' : 'Email notifications are off.');
+    else setError(result.error || 'Could not save your preference.');
+  };
+
+  return (
+    <section className={card} aria-labelledby="email-pref-heading">
+      <div className="flex items-start gap-4">
+        <div className="w-10 h-10 rounded-lg bg-[#8FB8A3]/10 flex items-center justify-center shrink-0"><Bell className="w-5 h-5 text-[#8FB8A3]" /></div>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center justify-between gap-4">
+            <h2 id="email-pref-heading" className="text-white font-medium">Email notifications</h2>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={enabled}
+              aria-label="Email notifications"
+              disabled={saving}
+              onClick={toggle}
+              className={`relative w-11 h-6 rounded-full transition-colors shrink-0 disabled:opacity-50 ${enabled ? 'bg-[#8FB8A3]' : 'bg-[#2A2A2A]'}`}
+            >
+              <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform ${enabled ? 'translate-x-5' : ''}`} />
+            </button>
+          </div>
+          <p className="text-sm text-white/50 mt-2">
+            {user?.role === 'ADMIN'
+              ? 'Email me when something needs the team: new registrations ready for review, investment requests and investor messages.'
+              : 'Email me when something needs my attention: new messages, documents, capital calls, payment confirmations and changes to my requests.'}{' '}
+            Everything also appears under Notifications in the portal.
+          </p>
+          <p className="text-xs text-white/40 mt-2">Security emails, such as password changes, are always sent.</p>
+          {message && <p role="status" className="text-sm text-[#8FB8A3] mt-3">{message}</p>}
+          {error && <p role="alert" className="text-sm text-red-400 mt-3">{error}</p>}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function ChangePassword() {
+  const { changePassword } = useAuth();
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [error, setError] = useState('');
+  const [done, setDone] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setDone(false);
+    if (newPassword.length < 8) { setError('Use at least 8 characters for the new password.'); return; }
+    if (newPassword !== confirmPassword) { setError('The new passwords do not match.'); return; }
+    setError('');
+    setSaving(true);
+    const result = await changePassword(currentPassword, newPassword);
+    setSaving(false);
+    if (result.success) {
+      setDone(true);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    } else {
+      setError(result.error || 'Password could not be changed.');
+    }
+  };
+
+  return (
+    <form onSubmit={submit} className={`${card} space-y-4`} aria-labelledby="password-heading">
+      <div className="flex items-start gap-4">
+        <div className="w-10 h-10 rounded-lg bg-[#8FB8A3]/10 flex items-center justify-center shrink-0"><KeyRound className="w-5 h-5 text-[#8FB8A3]" /></div>
+        <div>
+          <h2 id="password-heading" className="text-white font-medium">Change password</h2>
+          <p className="text-sm text-white/50 mt-1">You stay signed in here. Every other device is signed out, and we email you to confirm the change.</p>
+        </div>
+      </div>
+      {error && <p role="alert" className="text-red-400 text-sm">{error}</p>}
+      {done && <p role="status" className="text-[#8FB8A3] text-sm">Password changed. Other devices have been signed out.</p>}
+      <label className="block text-white/70 text-sm">Current password<input required type="password" autoComplete="current-password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} className={input} /></label>
+      <label className="block text-white/70 text-sm">New password<input required type="password" autoComplete="new-password" minLength={8} value={newPassword} onChange={e => setNewPassword(e.target.value)} className={input} /></label>
+      <label className="block text-white/70 text-sm">Confirm new password<input required type="password" autoComplete="new-password" minLength={8} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} className={input} /></label>
+      <div className="flex items-center gap-4">
+        <button disabled={saving} className="px-4 py-2 bg-[#8FB8A3] text-[#0A0A0A] font-medium rounded-lg hover:bg-[#7BA391] disabled:opacity-50 transition-colors">{saving ? 'Saving…' : 'Change password'}</button>
+        <Link to="/portal/forgot-password" className="text-sm text-white/50 hover:text-white">Forgot your current password?</Link>
+      </div>
+    </form>
   );
 }
