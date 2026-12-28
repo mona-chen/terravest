@@ -1,10 +1,10 @@
 import { documentsApi } from '@/lib/api/documents.api';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useData } from '../contexts/DataContext';
 import { useAuth } from '../contexts/AuthContext';
 import {
   Search,
-  Filter,
   Grid3X3,
   List,
   FileText,
@@ -16,8 +16,6 @@ import {
   Folder,
   Star,
 } from 'lucide-react';
-
-const categories = ['All', 'Reports', 'Financial', 'ESG', 'Governance', 'Investments', 'Risk'];
 
 const getFileIcon = (type: string) => {
   const t = (type || '').toUpperCase();
@@ -49,9 +47,12 @@ export default function DocumentsPage() {
     }
   };
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('list');
-  const [searchQuery, setSearchQuery] = useState('');
+  // The search box in the page header opens this page with ?search=…
+  const [params, setParams] = useSearchParams();
+  const searchQuery = params.get('search') ?? '';
+  const setSearchQuery = (value: string) => setParams(value ? { search: value } : {}, { replace: true });
+  const [selectedType, setSelectedType] = useState('All');
   const [selectedCategory, setSelectedCategory] = useState('All');
-  const [showFilters, setShowFilters] = useState(false);
   const [selectedDocuments, setSelectedDocuments] = useState<string[]>([]);
   const [selectedDoc, setSelectedDoc] = useState<string | null>(null);
   // Stars are a personal shortcut, kept in this browser only.
@@ -69,10 +70,13 @@ export default function DocumentsPage() {
 
   // Derived data from API
   const docs = documents || [];
+  const categories = ['All', ...Array.from(new Set(docs.map(doc => doc.category).filter(Boolean))).sort()];
+  const types = Array.from(new Set(docs.map(doc => (doc.type || '').toUpperCase()).filter(Boolean))).sort();
   const filteredDocuments = docs.filter((doc) => {
     const matchesSearch = (doc?.name || '').toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCategory = selectedCategory === 'All' || (doc?.category || '') === selectedCategory;
-    return matchesSearch && matchesCategory;
+    const matchesType = selectedType === 'All' || (doc?.type || '').toUpperCase() === selectedType;
+    return matchesSearch && matchesCategory && matchesType;
   });
 
   const toggleSelection = (id: string) => {
@@ -238,27 +242,14 @@ export default function DocumentsPage() {
             <label className="sr-only">Type</label>
             <select
               aria-label="Type"
+              value={selectedType}
+              onChange={(e) => setSelectedType(e.target.value)}
               className="bg-[#1A1A1A] border border-[#2A2A2A] rounded-lg px-4 py-2.5 text-white focus:border-[#8FB8A3] transition-colors"
             >
-              <option>All Types</option>
-              <option>PDF</option>
-              <option>Excel</option>
-              <option>Word</option>
+              <option value="All">All Types</option>
+              {types.map(type => <option key={type} value={type}>{type}</option>)}
             </select>
           </div>
-
-          {/* Filter toggle */}
-          <button
-            onClick={() => setShowFilters(!showFilters)}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-lg border transition-colors ${
-              showFilters 
-                ? 'bg-[#8FB8A3]/10 border-[#8FB8A3] text-[#8FB8A3]'
-                : 'bg-[#1A1A1A] border-[#2A2A2A] text-white/70 hover:text-white'
-            }`}
-          >
-            <Filter className="w-4 h-4" />
-            <span className="text-sm">Filters</span>
-          </button>
 
           {/* View mode toggle */}
           <div className="flex bg-[#1A1A1A] rounded-lg p-1 border border-[#2A2A2A]">

@@ -8,42 +8,50 @@ firm can produce on request), **corrected**, or **removed**.
 Several items are clearly template filler: the same figures disagree between pages, and the same
 person appears as a CEO, an award winner and a private investor.
 
+> **December 2026 landing page redesign.** The new landing page (`src/landing/`, copy in
+> `src/landing/content.ts`) no longer shows the performance and size figures, sustainability figures,
+> testimonials, street address or phone number, because none were confirmed. Add them back only once
+> the firm can source them. What it still shows and still needs confirming: the four markets and their
+> roles, the email address, the team names and roles, and the governance and portal wording.
+> The other five public pages were restyled to match. Their company-wide figures (assets, returns,
+> team size, portfolio count, "$2B+ transactions") were removed for the same reason, as was the
+> placeholder "lorem ipsum" text in every news article. Their other claims are unchanged, so the items
+> below still need an answer.
+
 ## 1. Performance and size figures (highest risk)
 
 | Where | Claim | Note |
 | --- | --- | --- |
-| `src/sections/HeroSection.tsx` (stats row) | $247M assets under management; 9+ portfolio companies; 24% average IRR; 3 countries | First thing every visitor sees |
-| `src/sections/IntroSection.tsx` (counters) | 9+ portfolio companies; $250M assets under management; 12 years of experience; 3 countries | AUM differs from the hero's $247M a screen above |
-| `src/sections/PerformanceSection.tsx` | 24% portfolio IRR (+3.2%); 45% AUM growth (+12%); 12 active investments; $180M capital deployed (+28M); sector split 31/22/19/15/13% | Performance figures normally need a basis, a period and a "past performance" warning |
-| `src/sections/PresenceSection.tsx` | 4 countries; 16 portfolio companies; 1,310 team members; $206M capital deployed; per-country companies, employees and amounts | Contradicts the hero (9+, 3 countries) and Performance (12, $180M) |
-| `src/sections/TestimonialsSection.tsx` (bottom stats) | 95% partner satisfaction; 12+ years of experience | Needs a survey or source |
-| `src/sections/SustainabilitySection.tsx` | 50% carbon reduction; 100% renewable energy; 2,500+ jobs created; 40% women in leadership; 100% compliance | |
-| `src/pages/CaseStudies.tsx` | Results for AfriCapital Finance, GreenEnergy Cameroon, TechVentures Douala, AgriProcess Yaoundé (3.5x revenue, $50M valuation, 12K farmers, …) | Company names differ from the portfolio seed data (e.g. "GreenPower" vs "GreenEnergy") |
+| `src/pages/CaseStudies.tsx` | Results for AfriCapital Finance, GreenEnergy Cameroon, TechVentures Douala, AgriProcess Yaoundé (3.5x revenue, $50M valuation, 12K farmers, …) ; also four named customer quotes, which need written permission | Company names differ from the portfolio seed data (e.g. "GreenPower" vs "GreenEnergy") |
 | `src/pages/InvestmentCriteria.tsx` | $5M–$50M equity tickets; revenue of $5M+ | Fine if this is the real mandate |
 
-## 2. Testimonials (`src/sections/TestimonialsSection.tsx`)
+## 2. Testimonials
 
-Four named quotes: Emmanuel Nkono (CEO, Africapital Finance), Jean Pierre Moussa (private investor),
-Amara Diallo (founder, GreenPower Cameroon) and Fatima Nkrumah (Douala Logistics Hub). Each needs the
-person's written permission to be quoted, or the section should go. The investor quote also praises
-"real-time insights" in the portal, which the portal does not offer: values are updated when the team
-records a valuation.
+Removed from the landing page. Publish quotes only with each person's written permission.
 
 ## 3. News (`src/pages/News.tsx`)
 
-Six dated articles (Feb 2023 – Feb 2024): a $50M Fund II, a Lagos office, "Jean-Pierre Moussa Named
+Six dated articles (December 2023 – February 2024): a $50M Fund II, a Lagos office, "Jean-Pierre Moussa Named
 African CEO of the Year 2023", a 2023 ESG report, and two portfolio milestones. If these did not
 happen, publishing them as news is misleading. Replace with real announcements or hide the page.
 
-## 4. Contact details (`src/sections/ContactSection.tsx`)
+The 22 January item calls Jean-Pierre Moussa the founder of TerraVest, but the Leadership page names
+Ndong Mebenga Octave Nérée as CEO and does not mention a Mr Moussa.
 
-- Address "123 Boulevard de la Liberté, Douala" and phone "+237 233 123 456" look like placeholders.
-- `contact@terravest.cm` and the team addresses in `TeamSection.tsx` / `Leadership.tsx`
-  (ceo@, projects@, compliance@, strategy@, analytics@) must be real, monitored mailboxes.
-- The contact form is disabled ("Message form unavailable"). Either connect it or remove it; the
-  investor portal's messaging covers existing investors.
+## 3a. Open positions (`src/pages/Careers.tsx`)
 
-## 5. Team (`src/sections/TeamSection.tsx`, `src/pages/Leadership.tsx`)
+Five jobs and six benefits (including carry participation and health cover) are advertised. Remove any
+that are not real and open.
+
+## 4. Contact details (`src/landing/content.ts`, `src/pages/Leadership.tsx`)
+
+- `contact@terravest.cm` is now the main contact route, so it must be a real, monitored mailbox. So must
+  the team addresses in `Leadership.tsx` (ceo@, projects@, compliance@, strategy@, analytics@).
+- The Investment Criteria and Careers pages used addresses at `terravest.co`, a different domain from
+  the rest of the site. They now use `contact@terravest.cm`, so applications and pitches arrive there.
+- The placeholder address, phone number and disabled contact form were removed from the landing page.
+
+## 5. Team (`src/landing/content.ts`, `src/pages/Leadership.tsx`)
 
 Names, roles, bios and "awards" for five people. Confirm each person agrees to be listed with that
 bio. Three have no photo and show initials; send photos to `public/team/` if wanted.

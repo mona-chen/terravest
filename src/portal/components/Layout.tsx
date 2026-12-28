@@ -177,7 +177,7 @@ export default function Layout() {
                   setSearchQuery(e.target.value);
                   setShowSearchResults(e.target.value.length > 0);
                 }}
-                placeholder="Search documents, companies..."
+                placeholder="Search your documents"
                 className="w-full bg-[#1A1A1A] border border-[#2A2A2A] rounded-lg pl-11 pr-4 py-2 text-sm text-white placeholder-white/30 focus:border-[#8FB8A3] transition-colors"
               />
             </form>

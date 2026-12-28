@@ -156,3 +156,6 @@ dist-ssr
 # bun.lock
 /test-results/
 playwright/.auth/
+
+# Delivery bundle for the owners
+handover/

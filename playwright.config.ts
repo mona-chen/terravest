@@ -35,7 +35,7 @@ export default defineConfig({
     {
       name: 'chromium-public',
       use: { ...devices['Desktop Chrome'] },
-      testMatch: /(landing-page|spa-routing|auth|simple-test|manual-onboarding)\.spec\.ts/,
+      testMatch: /(landing-page|public-pages|spa-routing|auth|simple-test|manual-onboarding)\.spec\.ts/,
     },
   ],
 });

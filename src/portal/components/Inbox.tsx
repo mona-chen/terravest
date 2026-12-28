@@ -112,7 +112,7 @@ export default function Inbox({ role, investors = [] }: { role: 'ADMIN' | 'INVES
     <div className="space-y-6 animate-fadeIn">
       <PageHeader
         title="Messages"
-        description={role === 'ADMIN' ? 'Conversations with investors. Any admin can reply.' : 'Write to the TerraVest team. We usually reply within one business day.'}
+        description={role === 'ADMIN' ? 'Conversations with investors. Any admin can reply.' : 'Write to the TerraVest team.'}
         actions={<Button onClick={() => setComposing(true)}><MessageSquarePlus className="w-4 h-4" /> New message</Button>}
       />
       {error && <Alert>{error}</Alert>}

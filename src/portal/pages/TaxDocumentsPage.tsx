@@ -5,7 +5,6 @@ import { useData } from '../contexts/DataContext';
 import { 
   FileText, 
   Download, 
-  Calendar, 
   AlertCircle,
   CheckCircle2,
   Search,
@@ -13,15 +12,6 @@ import {
   ChevronUp,
   Mail
 } from 'lucide-react';
-
-const formatCurrency = (amount: number) => {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(amount);
-};
 
 export default function TaxDocumentsPage() {
   const { taxDocuments, isLoading } = useData();
@@ -49,12 +39,9 @@ export default function TaxDocumentsPage() {
     return matchesSearch && matchesYear;
   });
 
-  const k1Docs = filteredDocs.filter(d => d.name.toLowerCase().includes('k-1'));
-  const taxStatementDocs = filteredDocs.filter(d => 
-    d.name.toLowerCase().includes('1099') || 
-    d.name.toLowerCase().includes('statement') ||
-    d.name.toLowerCase().includes('tax')
-  );
+  const isK1 = (doc: { name: string; category?: string }) => doc.category === 'K-1' || /\bk-?1\b/i.test(doc.name);
+  const k1Docs = filteredDocs.filter(isK1);
+  const taxStatementDocs = filteredDocs.filter(doc => !isK1(doc));
 
   const getStatusClass = (status?: string) => {
     switch (status?.toLowerCase()) {
@@ -92,28 +79,6 @@ export default function TaxDocumentsPage() {
           <Mail className="w-4 h-4" />
           Ask the team
         </Link>
-      </div>
-
-      <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-6">
-        <h3 className="text-lg font-medium text-white mb-4">2023 Tax Summary</h3>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
-          <div>
-            <p className="text-sm text-white/40 mb-1">Total Distributions</p>
-            <p className="text-2xl font-bold text-white">{formatCurrency(155700)}</p>
-          </div>
-          <div>
-            <p className="text-sm text-white/40 mb-1">Taxable Income</p>
-            <p className="text-2xl font-bold text-[#8FB8A3]">{formatCurrency(142500)}</p>
-          </div>
-          <div>
-            <p className="text-sm text-white/40 mb-1">Foreign Taxes Paid</p>
-            <p className="text-2xl font-bold text-white">{formatCurrency(8500)}</p>
-          </div>
-          <div>
-            <p className="text-sm text-white/40 mb-1">State Taxes Paid</p>
-            <p className="text-2xl font-bold text-white">{formatCurrency(12500)}</p>
-          </div>
-        </div>
       </div>
 
       <div className="flex items-start gap-4 p-4 bg-yellow-500/10 border border-yellow-500/20 rounded-xl">
@@ -166,9 +131,9 @@ export default function TaxDocumentsPage() {
           ))}
         </div>
         <div>
-          <label className="sr-only">Tax Year</label>
+          <label className="sr-only">Year issued</label>
           <select
-            aria-label="Tax Year"
+            aria-label="Year issued"
             value={selectedYear === 'all' ? '' : selectedYear}
             onChange={(e) => setSelectedYear(e.target.value ? Number(e.target.value) : 'all')}
             className="bg-[#141414] border border-[#2A2A2A] rounded-lg px-4 py-3 text-white focus:border-[#8FB8A3] transition-colors"
@@ -197,10 +162,6 @@ export default function TaxDocumentsPage() {
                       <div>
                         <h3 className="font-medium text-white">{doc.name}</h3>
                         <div className="flex items-center gap-4 mt-2 text-sm text-white/40">
-                          <span className="flex items-center gap-1">
-                            <Calendar className="w-4 h-4" />
-                            Tax Year: {new Date(doc.createdAt).getFullYear()}
-                          </span>
                           <span className="flex items-center gap-1">
                             <CheckCircle2 className="w-4 h-4" />
                             Issued: {new Date(doc.createdAt).toLocaleDateString()}
@@ -233,7 +194,7 @@ export default function TaxDocumentsPage() {
         </div>
 
         <div>
-          <h2 className="text-lg font-medium text-white mb-3">Tax Statements</h2>
+          <h2 className="text-lg font-medium text-white mb-3">Tax statements and other forms</h2>
           <div className="space-y-4">
             {taxStatementDocs.length > 0 ? taxStatementDocs.map((doc) => (
               <div key={`stmt-${doc.id}`} className="bg-[#141414] border border-[#2A2A2A] rounded-xl overflow-hidden">
@@ -249,10 +210,6 @@ export default function TaxDocumentsPage() {
                       <div>
                         <h3 className="font-medium text-white">{doc.name}</h3>
                         <div className="flex items-center gap-4 mt-2 text-sm text-white/40">
-                          <span className="flex items-center gap-1">
-                            <Calendar className="w-4 h-4" />
-                            Tax Year: {new Date(doc.createdAt).getFullYear()}
-                          </span>
                           <span className="flex items-center gap-1">
                             <CheckCircle2 className="w-4 h-4" />
                             Issued: {new Date(doc.createdAt).toLocaleDateString()}
@@ -279,7 +236,7 @@ export default function TaxDocumentsPage() {
                 )}
               </div>
             )) : (
-              <p className="text-white/50">No tax statements found</p>
+              <p className="text-white/50">No other tax documents found</p>
             )}
           </div>
         </div>

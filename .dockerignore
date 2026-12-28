@@ -13,3 +13,4 @@ playwright/.auth
 coverage
 .vscode
 .idea
+handover/

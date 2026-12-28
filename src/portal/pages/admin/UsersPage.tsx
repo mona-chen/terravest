@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { adminApi } from '@/lib/api';
 import type { AdminUser } from '@/lib/api/admin.api';
 import { getErrorMessage } from '../../components/admin/format';
@@ -17,7 +18,10 @@ const statuses = ['All', 'Pending', 'Active', 'Inactive'];
 export default function UsersPage() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
+  // The search box in the page header opens this page with ?search=…
+  const [params, setParams] = useSearchParams();
+  const searchQuery = params.get('search') ?? '';
+  const setSearchQuery = (value: string) => setParams(value ? { search: value } : {}, { replace: true });
   const [selectedRole, setSelectedRole] = useState('All');
   const [selectedStatus, setSelectedStatus] = useState('All');
   const [showFilters, setShowFilters] = useState(false);

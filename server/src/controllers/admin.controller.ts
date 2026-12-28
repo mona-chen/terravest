@@ -237,7 +237,7 @@ export async function reviewInvestorEligibility(req: Request, res: Response) {
     }
     await recordAudit(tx, { actorId: req.user!.userId, action: `investor.eligibility_${parsed.data.decision.toLowerCase()}`, entityType: 'User', entityId: user.id, details: { evidenceReference: parsed.data.evidenceReference } });
     return tx.user.update({ where: { id: user.id }, data: { status: parsed.data.decision === 'APPROVED' ? 'ACTIVE' : 'INACTIVE' },
-      select: { id: true, email: true, name: true, role: true, status: true, createdAt: true, investors: true } });
+      select: { id: true, email: true, name: true, role: true, status: true, createdAt: true, emailVerifiedAt: true, investors: true } });
   });
   return res.status(200).json({ success: true, data: result });
 }

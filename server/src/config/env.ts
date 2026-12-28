@@ -29,7 +29,9 @@ const envSchema = z.object({
   EMAIL_REPLY_TO: z.string().email().optional(),
 });
 
-const parse = envSchema.safeParse(process.env);
+// Docker Compose passes settings that were left out as empty strings: treat those as not set.
+const provided = Object.fromEntries(Object.entries(process.env).filter(([, value]) => value?.trim()));
+const parse = envSchema.safeParse(provided);
 
 if (!parse.success) {
   throw new Error(`Environment validation failed: ${JSON.stringify(parse.error.issues)}`);

@@ -10,8 +10,9 @@ WORKDIR /app/server
 COPY server/package*.json ./
 RUN npm ci
 COPY server/ ./
-RUN npm run build
+# The API compiles against the generated database client, so generate it first.
 RUN npx prisma generate
+RUN npm run build
 
 FROM nginx:stable
 ARG CACHEBUST=3

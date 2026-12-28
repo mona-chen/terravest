@@ -20,6 +20,16 @@ The seed script creates public demo credentials and sample financial data. Use i
 
 Set `POSTGRES_PASSWORD`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, and `ALLOWED_ORIGINS` in an untracked environment file or shell before `docker compose up --build`. Use a URL-safe database password because Compose places it in `DATABASE_URL`. The app is served on port 8080 by default. Configure TLS at the external gateway, and set `TRUST_PROXY_HOPS` to 1 plus the number of proxies in front of the container (2 on Railway) so rate limits apply per client. After upgrading, the refresh-token migration signs every user out once. The startup script applies committed Prisma migrations and fails on migration errors. `/health` checks the API and database.
 
+### First administrators
+
+There is no public way to become an administrator. Create at least two, because payment settings must be published by a different administrator than the one who drafted them. In the running container:
+
+```bash
+ADMIN_EMAIL=name@your-domain.com ADMIN_NAME="Full Name" ADMIN_PASSWORD='16 or more characters' node dist/scripts/create-admin.js
+```
+
+Locally, use `npm run admin:create` from `server` with the same variables.
+
 ### Email
 
 The portal emails people for registration confirmation, password resets and security notices, and for every event that needs someone's attention: approvals, investment request updates, capital calls, payments, new documents and messages. Each email is written to the `EmailOutbox` table in the same transaction as the change it describes, then a worker in the API process sends it, retrying with backoff (1 min, 5 min, 30 min, 2 h, 6 h) before marking it `FAILED`.

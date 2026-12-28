@@ -1,44 +1,46 @@
+import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, Outlet } from 'react-router-dom';
-import LandingLayout from './layouts/LandingLayout';
-import InvestmentCriteria from './pages/InvestmentCriteria';
-import Leadership from './pages/Leadership';
-import CaseStudies from './pages/CaseStudies';
-import News from './pages/News';
-import Careers from './pages/Careers';
+import LandingPage from './landing/LandingPage';
 import { AuthProvider, useAuth } from './portal/contexts/AuthContext';
 import { DataProvider } from './portal/contexts/DataContext';
 import { NotificationsProvider } from './portal/contexts/NotificationsContext';
-import PortalLayout from './portal/components/Layout';
-import AdminLayout from './portal/components/AdminLayout';
-import LoginPage from './portal/pages/LoginPage';
-import RegisterPage from './portal/pages/RegisterPage';
-import ForgotPasswordPage from './portal/pages/ForgotPasswordPage';
-import ResetPasswordPage from './portal/pages/ResetPasswordPage';
-import VerifyEmailPage from './portal/pages/VerifyEmailPage';
-import DashboardPage from './portal/pages/DashboardPage';
-import PortfolioPage from './portal/pages/PortfolioPage';
-import CompanyDetailPage from './portal/pages/CompanyDetailPage';
-import InvestmentOpportunitiesPage from './portal/pages/InvestmentOpportunitiesPage';
-import CapitalCallsPage from './portal/pages/CapitalCallsPage';
-import DocumentsPage from './portal/pages/DocumentsPage';
-import TaxDocumentsPage from './portal/pages/TaxDocumentsPage';
-import MessagesPage from './portal/pages/MessagesPage';
-import NotificationsPage from './portal/pages/NotificationsPage';
-import ProfilePage from './portal/pages/ProfilePage';
-import SettingsPage from './portal/pages/SettingsPage';
-import CompliancePage from './portal/pages/CompliancePage';
-import ReportsPage from './portal/pages/ReportsPage';
-import AdminDashboardPage from './portal/pages/admin/AdminDashboardPage';
-import AdminUsersPage from './portal/pages/admin/UsersPage';
-import AdminPortfoliosPage from './portal/pages/admin/PortfoliosPage';
-import AdminOpportunitiesPage from './portal/pages/admin/AdminOpportunitiesPage';
-import InvestmentRequestsPage from './portal/pages/admin/InvestmentRequestsPage';
-import AdminCapitalCallsPage from './portal/pages/admin/AdminCapitalCallsPage';
-import PaymentSettingsPage from './portal/pages/admin/PaymentSettingsPage';
-import AdminCompaniesPage from './portal/pages/admin/AdminCompaniesPage';
-import AuditLogPage from './portal/pages/admin/AuditLogPage';
-import AdminMessagesPage from './portal/pages/admin/AdminMessagesPage';
-import AdminDocumentsPage from './portal/pages/admin/AdminDocumentsPage';
+
+const InvestmentCriteria = lazy(() => import('./pages/InvestmentCriteria'));
+const Leadership = lazy(() => import('./pages/Leadership'));
+const CaseStudies = lazy(() => import('./pages/CaseStudies'));
+const News = lazy(() => import('./pages/News'));
+const Careers = lazy(() => import('./pages/Careers'));
+const PortalLayout = lazy(() => import('./portal/components/Layout'));
+const AdminLayout = lazy(() => import('./portal/components/AdminLayout'));
+const LoginPage = lazy(() => import('./portal/pages/LoginPage'));
+const RegisterPage = lazy(() => import('./portal/pages/RegisterPage'));
+const ForgotPasswordPage = lazy(() => import('./portal/pages/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('./portal/pages/ResetPasswordPage'));
+const VerifyEmailPage = lazy(() => import('./portal/pages/VerifyEmailPage'));
+const DashboardPage = lazy(() => import('./portal/pages/DashboardPage'));
+const PortfolioPage = lazy(() => import('./portal/pages/PortfolioPage'));
+const CompanyDetailPage = lazy(() => import('./portal/pages/CompanyDetailPage'));
+const InvestmentOpportunitiesPage = lazy(() => import('./portal/pages/InvestmentOpportunitiesPage'));
+const CapitalCallsPage = lazy(() => import('./portal/pages/CapitalCallsPage'));
+const DocumentsPage = lazy(() => import('./portal/pages/DocumentsPage'));
+const TaxDocumentsPage = lazy(() => import('./portal/pages/TaxDocumentsPage'));
+const MessagesPage = lazy(() => import('./portal/pages/MessagesPage'));
+const NotificationsPage = lazy(() => import('./portal/pages/NotificationsPage'));
+const ProfilePage = lazy(() => import('./portal/pages/ProfilePage'));
+const SettingsPage = lazy(() => import('./portal/pages/SettingsPage'));
+const CompliancePage = lazy(() => import('./portal/pages/CompliancePage'));
+const ReportsPage = lazy(() => import('./portal/pages/ReportsPage'));
+const AdminDashboardPage = lazy(() => import('./portal/pages/admin/AdminDashboardPage'));
+const AdminUsersPage = lazy(() => import('./portal/pages/admin/UsersPage'));
+const AdminPortfoliosPage = lazy(() => import('./portal/pages/admin/PortfoliosPage'));
+const AdminOpportunitiesPage = lazy(() => import('./portal/pages/admin/AdminOpportunitiesPage'));
+const InvestmentRequestsPage = lazy(() => import('./portal/pages/admin/InvestmentRequestsPage'));
+const AdminCapitalCallsPage = lazy(() => import('./portal/pages/admin/AdminCapitalCallsPage'));
+const PaymentSettingsPage = lazy(() => import('./portal/pages/admin/PaymentSettingsPage'));
+const AdminCompaniesPage = lazy(() => import('./portal/pages/admin/AdminCompaniesPage'));
+const AuditLogPage = lazy(() => import('./portal/pages/admin/AuditLogPage'));
+const AdminMessagesPage = lazy(() => import('./portal/pages/admin/AdminMessagesPage'));
+const AdminDocumentsPage = lazy(() => import('./portal/pages/admin/AdminDocumentsPage'));
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth();
@@ -68,8 +70,9 @@ function RegistrationRoute() {
 
 function App() {
   return (
+    <Suspense fallback={null}>
     <Routes>
-      <Route path="/" element={<LandingLayout />} />
+      <Route path="/" element={<LandingPage />} />
       <Route path="/investment-criteria" element={<InvestmentCriteria />} />
       <Route path="/leadership" element={<Leadership />} />
       <Route path="/case-studies" element={<CaseStudies />} />
@@ -89,6 +92,7 @@ function App() {
       />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
   );
 }
 
