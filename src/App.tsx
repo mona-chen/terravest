@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import PageBoundary, { PageOutlet } from './components/PageBoundary';
 import LandingPage from './landing/LandingPage';
 import { AuthProvider, useAuth } from './portal/contexts/AuthContext';
 import { DataProvider } from './portal/contexts/DataContext';
@@ -70,6 +71,7 @@ function RegistrationRoute() {
 
 function App() {
   return (
+    <PageBoundary>
     <Suspense fallback={null}>
     <Routes>
       <Route path="/" element={<LandingPage />} />
@@ -93,6 +95,7 @@ function App() {
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
     </Suspense>
+    </PageBoundary>
   );
 }
 
@@ -112,6 +115,7 @@ function PortalRoutes() {
         }
       >
         <Route element={<RoleRoute role="INVESTOR"><PortalLayout /></RoleRoute>}>
+          <Route element={<PageOutlet />}>
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="portfolio" element={<PortfolioPage />} />
@@ -126,8 +130,10 @@ function PortalRoutes() {
           <Route path="settings" element={<SettingsPage />} />
           <Route path="compliance" element={<CompliancePage />} />
           <Route path="reports" element={<ReportsPage />} />
+          </Route>
         </Route>
         <Route element={<RoleRoute role="ADMIN"><AdminLayout /></RoleRoute>}>
+          <Route element={<PageOutlet />}>
           <Route path="admin/dashboard" element={<AdminDashboardPage />} />
           <Route path="admin/users" element={<AdminUsersPage />} />
           <Route path="admin/portfolios" element={<AdminPortfoliosPage />} />
@@ -141,6 +147,7 @@ function PortalRoutes() {
           <Route path="admin/documents" element={<AdminDocumentsPage />} />
           <Route path="admin/notifications" element={<NotificationsPage />} />
           <Route path="admin/settings" element={<SettingsPage />} />
+          </Route>
         </Route>
       </Route>
     </Routes>
